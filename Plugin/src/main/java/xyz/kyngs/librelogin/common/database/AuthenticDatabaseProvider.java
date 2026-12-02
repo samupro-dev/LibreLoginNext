@@ -6,6 +6,8 @@
 
 package xyz.kyngs.librelogin.common.database;
 
+import java.util.List;
+import java.util.UUID;
 import xyz.kyngs.librelogin.api.database.ReadWriteDatabaseProvider;
 import xyz.kyngs.librelogin.api.database.User;
 import xyz.kyngs.librelogin.api.database.connector.DatabaseConnector;
@@ -59,6 +61,56 @@ public abstract class AuthenticDatabaseProvider<C extends DatabaseConnector<?, ?
     }
 
     /**
+     * Finds the account linked to a Discord user.
+     *
+     * @param discordId the Discord user ID
+     * @return the account, or null if no account is linked to it
+     */
+    public User getByDiscordId(String discordId) {
+        return null;
+    }
+
+    /**
+     * Counts the other accounts using an email address, ignoring case.
+     *
+     * @param email the email address
+     * @param except the account not to count (the one setting the address)
+     * @return the number of other accounts with this address
+     */
+    public long countByEmail(String email, UUID except) {
+        return 0;
+    }
+
+    /**
+     * One successful login of an account.
+     *
+     * @param time when it happened, in epoch milliseconds
+     * @param ip the address as stored by privacy.ip-storage-mode, or null
+     * @param reason how the player logged in (an AuthenticationReason name)
+     */
+    public record LoginRecord(long time, String ip, String reason) {}
+
+    /**
+     * Records a login and keeps only the newest {@code keep} records of the account.
+     *
+     * @param uuid the account
+     * @param record the login
+     * @param keep how many records to keep
+     */
+    public void addLoginRecord(UUID uuid, LoginRecord record, int keep) {}
+
+    /**
+     * Gets the newest logins of an account, newest first.
+     *
+     * @param uuid the account
+     * @param limit the maximum number of records
+     * @return the records
+     */
+    public List<LoginRecord> getLoginHistory(UUID uuid, int limit) {
+        return List.of();
+    }
+
+    /**
      * Validates and initializes the database schema if necessary. Subclasses should override this
      * method to create required tables and execute migrations.
      */
@@ -75,13 +127,6 @@ public abstract class AuthenticDatabaseProvider<C extends DatabaseConnector<?, ?
     }
 
     /**
-     * Deletes rows that pre-login created for names which never registered, never logged in and are
-     * not premium (for example bot joins), once they are older than the given age.
-     *
-     * @param days minimum age of the row in days
-     * @return the number of deleted rows
-     */
-    /**
      * Removes a user, keeping a copy for recovery where the backend supports it (SQL backends copy
      * the row into {@code librepremium_data_archive}).
      *
@@ -91,6 +136,13 @@ public abstract class AuthenticDatabaseProvider<C extends DatabaseConnector<?, ?
         deleteUser(user);
     }
 
+    /**
+     * Deletes rows that pre-login created for names which never registered, never logged in and are
+     * not premium (for example bot joins), once they are older than the given age.
+     *
+     * @param days minimum age of the row in days
+     * @return the number of deleted rows
+     */
     public int purgeAbandonedUsers(int days) {
         return 0;
     }

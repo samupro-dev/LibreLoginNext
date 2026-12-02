@@ -98,10 +98,14 @@ public class UnregisterCommand<P> extends Command<P> {
 
             user.setHashedPassword(null);
             user.setSecret(null);
+            user.setRecoveryCodes(null);
             user.setEmail(null);
+            // The next player to register this name must not inherit the Discord link.
+            var oldDiscord = clearDiscordLink(user);
             // A remembered session would log the passwordless account back in from this IP.
             revokeSessions(user);
             getDatabaseProvider().updateUser(user);
+            fireDiscordUnlinked(user, player, oldDiscord);
 
             plugin.getPlatformHandle().kick(player, getMessage("kick.unregistered"));
         });

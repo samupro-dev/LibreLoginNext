@@ -1,15 +1,13 @@
 <p align="center">
-  <img src=".github/assets/banner.svg" alt="LibreLogin Next — secure login, premium autologin and 2FA for Paper and Velocity" width="100%">
+  <img src=".github/assets/banner.svg" alt="LibreLogin Next: login, premium autologin and 2FA for Paper and Velocity" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/samupro-dev/LibreLoginNext/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/samupro-dev/LibreLoginNext/build.yml?branch=main&style=for-the-badge&label=build" alt="Build status"></a>
-  <img src="https://img.shields.io/badge/Velocity-3.x%20%7C%204.x-1E88E5?style=for-the-badge" alt="Velocity 3.x and 4.x">
-  <img src="https://img.shields.io/badge/Paper-1.13.2%20–%2026.3-00A86B?style=for-the-badge" alt="Paper 1.13.2 to 26.3">
-  <img src="https://img.shields.io/badge/Java-17%20–%2025-blue?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17 to 25">
-  <a href="https://jitpack.io/#samupro-dev/LibreLoginNext"><img src="https://img.shields.io/jitpack/version/com.github.samupro-dev/LibreLoginNext?style=for-the-badge&label=JitPack" alt="JitPack"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MPL%202.0-orange?style=for-the-badge" alt="MPL-2.0 license"></a>
-  <a href="https://discord.gg/rD8TZzSYZB"><img src="https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://github.com/samupro-dev/LibreLoginNext/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/samupro-dev/LibreLoginNext/build.yml?branch=master&label=build&style=for-the-badge" alt="Build status"></a>
+  <a href="https://github.com/samupro-dev/LibreLoginNext/releases/latest"><img src="https://img.shields.io/github/v/release/samupro-dev/LibreLoginNext?label=release&style=for-the-badge" alt="Latest release"></a>
+  <a href="https://jitpack.io/#samupro-dev/LibreLoginNext"><img src="https://img.shields.io/jitpack/version/com.github.samupro-dev/LibreLoginNext?label=JitPack&style=for-the-badge" alt="JitPack"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-orange?style=for-the-badge" alt="MPL-2.0 license"></a>
+  <a href="https://discord.gg/rD8TZzSYZB"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white&style=for-the-badge" alt="Discord"></a>
 </p>
 
 <h3 align="center">High-Concurrency Security. Zero-Latency Authentication.</h3>
@@ -33,7 +31,7 @@
 - [Commands & permissions](#commands--permissions)
 - [Migrating from another plugin](#migrating-from-another-plugin)
 - [Why LibreLogin Next?](#why-librelogin-next)
-- [Why is the jar ~27 MB?](#why-is-the-jar-27-mb)
+- [Why is the jar ~41 MB?](#why-is-the-jar-41-mb)
 - [Developer API](#developer-api)
 - [Building from source](#building-from-source)
 - [About the project](#about-the-project)
@@ -57,6 +55,8 @@ Official Minecraft accounts log in automatically without typing a password, whil
 - **Zero-click access** — premium accounts skip the password prompt and join the lobby instantly.
 - **Spoof protection** — nobody can steal a registered nickname or join with different casing.
 - **Conflict handling** — configurable strategies `BLOCK`, `USE_OFFLINE` or `OVERWRITE` when offline and premium names collide.
+- **Required email (optional)** — with `mail.require-email = true`, players without a verified email must add one (address, then the code sent to it) before playing, existing accounts included. `mail.max-accounts-per-email` limits accounts per address and `mail.blocked-domains` (plus an optional downloaded list, `mail.blocked-domains-url`) refuses domains such as disposable email services; premium and Bedrock players and `librelogin.bypass.email` skip it.
+- **Boss bar countdown (optional)** — `use-boss-bar = true` shows the time left to log in (`seconds-to-authorize`).
 
 ```text
 Premium (Alex): verified Mojang session  ➜  instant lobby access
@@ -70,14 +70,16 @@ Players on **Minecraft 1.21.6+** get a login or registration window instead of h
 - Requires PacketEvents (always installed on Paper, optional on Velocity) and, on Paper, a 1.21.6+ server. Older clients keep using `/login` and `/register` in chat, which stay available for everyone.
 - With email enabled, the login window has a **Forgot password?** button that sends the reset code and asks for the code and the new password.
 - `/changepassword` and `/unregister` typed without arguments open a window too.
+- With `mail.require-email`, windows also ask for the email address and the code sent to it.
 - Off by default: enable with `dialogs.enabled = true` in `config.conf`; all texts are in the `dialog` section of `messages.conf`.
 - The password is visible while it is typed in the window, as it is in chat.
 
 ### 📱 In-game 2FA map projection
-On **Paper** and on **Velocity with [PacketEvents](https://modrinth.com/plugin/packetevents)**, players hold a generated Minecraft map that displays their 2FA QR code directly in-game — no need to switch windows or open a browser. On Velocity without PacketEvents (and for 1.7–1.12 clients) the secret key is shown in chat for manual entry.
+On **Paper** and on **Velocity with [PacketEvents](https://modrinth.com/plugin/packetevents)**, players hold a generated Minecraft map that displays their 2FA QR code directly in-game — no need to switch windows or open a browser. On Velocity without PacketEvents (and for 1.7–1.13 clients) the secret key is shown in chat for manual entry.
 
 - Works with Google Authenticator, Microsoft Authenticator, Authy and every TOTP app.
 - Setup flow: **`/2fa`** ➜ hold the map / copy the key ➜ scan with your app ➜ **`/2fa confirm <code>`**.
+- **Recovery codes** — enabling 2FA gives 10 single-use codes, shown on the disconnect screen, that replace the 2FA code once (for example after losing the phone). `/2fa codes <password>` makes new ones; they are stored hashed and `totp.recovery-codes` sets how many (`0` disables).
 
 ### 🔁 Multi-proxy synchronisation (Redis)
 Connect multiple Velocity proxies into one unified network with instant cache updates and global player tracking.
@@ -86,9 +88,23 @@ Connect multiple Velocity proxies into one unified network with instant cache up
 - **Global presence** — automatic heartbeats prevent duplicate sessions across proxies.
 - **Global session control** — logging in on one proxy kicks the older session on any other proxy; staff commands act on the shared database.
 
+### 💬 Discord integration
+Off by default (`discord.enabled`, restart required). Create a bot in the [Discord developer portal](https://discord.com/developers/applications), put its token in `discord.token` (or `${?DISCORD_TOKEN}`) and invite it to your server; no privileged intents are needed.
+
+- **Linking** — `/auth link` shows a code; the player types `/link <code>` on Discord (in your server or in a direct message to the bot). `/auth unlink <password>` or `/unlink` on Discord removes it.
+- **Login approval** — with `/auth 2fa on <password>`, every login waits for **Approve** / **Deny** in a direct message. Accounts with 2FA can still use the 2FA code instead.
+- **Login alerts** — on by default for new links (`/auth alerts on|off`): a message at every login with a **Not me** button that ends the session.
+- **Password reset** — `/auth reset`, or **Forgot password?** in the login window, sends the reset code by direct message; `/email reset` sends it there too.
+- **Required link** — `discord.require-link` (off by default) asks players without a link to link Discord before playing. Premium and Bedrock players and `librelogin.bypass.discord` skip it.
+- **Staff webhook** — `discord.staff-webhook-url` posts lockouts, denied logins and "Not me" reports (and new accounts with `discord.staff-webhook-registrations`); it works without the bot.
+- **Multi-proxy** — with Redis, enable `discord.run-bot` on exactly one proxy; the others send their Discord messages through it.
+
+If the bot is offline, accounts with Discord login approval cannot log in unless they also have 2FA; staff can remove the link with `/librelogin user discord <name> unlink`.
+
 ### 🕶️ Privacy & GDPR compliance
 - **Salted IP hashing** — IP addresses are hashed with HMAC-SHA256, so raw IPs never reach the database.
-- **Right to be forgotten** — `/librelogin user forget <name>` permanently erases all records of a player.
+- **Right to be forgotten** — `/librelogin user forget <name>` permanently erases all records of a player, login history included.
+- **Login history** — the last `login-history-size` logins per account (default 10, `0` stops recording), with IPs stored as `privacy.ip-storage-mode` says.
 - **Automated account prune** — inactive profiles past your retention limit are cleaned up automatically.
 
 ## Reliability & performance
@@ -104,7 +120,7 @@ Connect multiple Velocity proxies into one unified network with instant cache up
 | Platform | Versions | Status | Notes |
 |---|---|:---:|---|
 | **Velocity** | `3.x` & `4.x` | ✅ Primary target | Async non-blocking pipeline, in-game 2FA maps (with PacketEvents), Redis clustering. |
-| **Paper** | `1.13.2` – `26.3` | ✅ Fully supported | Proxy detection, spawn-location handling, packet listeners, in-game 2FA maps. Requires **PacketEvents**. |
+| **Paper** | `1.13.2` – `26.3` | ✅ Fully supported | Proxy detection, spawn-location handling, packet listeners, in-game 2FA maps (1.14+ clients). Requires **PacketEvents**. Paper 1.13.2 and 1.16.5 refuse Java 17 unless started with `-DPaper.IgnoreJavaVersion=true`; on 1.13.2 the server then logs a class conversion error for each plugin class, which does not affect the plugin. |
 | **Client protocols** | `1.7` – `26.3` | ✅ Universal | Full authentication and session support. |
 | **Bedrock Edition** | Floodgate `2.2.5+` | ✅ Compatible | Automatic Floodgate UUID detection and cracked/premium resolution bypass. Geyser players without Floodgate get the login dialogs as Bedrock forms. |
 | **BungeeCord** | — | ❌ Not supported | Use Velocity instead. |
@@ -192,6 +208,7 @@ All permissions live under `librelogin.*`. **No permission is granted by default
 | `/cracked` | — | `[password] [repeatPassword]` | `librelogin.command.cracked` | Disable AutoLogin; accounts without a password set one in the same step. |
 | `/2fa` | `/totp` | — · `confirm <code>` · `disable <password>` | `librelogin.command.2fa` | Start TOTP setup, confirm it, or disable it after a password check. |
 | `/email` | — | `set <address> <password>` · `verify <code>` · `reset` · `reset confirm <code> <newPass> <repeat>` | `librelogin.command.email` | Manage your recovery e-mail and reset your password. |
+| `/auth` | — | — · `link` · `unlink <password>` · `2fa <on\|off> <password>` · `alerts <on\|off>` · `reset` · `reset confirm <code> <newPass> <repeat>` | `librelogin.command.auth` | Link Discord, turn login approval and alerts on or off, reset the password on Discord. |
 
 ### Staff commands — `/librelogin`
 
@@ -216,10 +233,13 @@ All permissions live under `librelogin.*`. **No permission is granted by default
 | `user setemail` | `<name> <email>` | `librelogin.admin.user.setemail` | Set a recovery e-mail. |
 | `user setpassword` | `<name> <password>` | `librelogin.admin.user.setpassword` | Change a user's password. |
 | `user alts` | `<name>` | `librelogin.admin.user.alts` | List accounts sharing the same IP (or IP hash). |
+| `user history` | `<name>` | `librelogin.admin.user.history` | Show the last logins (date, how, IP); `login-history-size` sets how many are kept. |
+| `user discord` | `<name> [unlink]` | `librelogin.admin.user.discord` | Show the linked Discord account, or remove it. |
 
 | Other permission | Description |
 |---|---|
 | `librelogin.limbo.access` | Lets an authenticated player teleport into a limbo world (Paper only). |
+| `librelogin.bypass.discord` | Skips `discord.require-link`. |
 
 ## Migrating from another plugin
 
@@ -256,18 +276,18 @@ Import existing credentials and player history without downtime.
 | Self-contained shaded jar | ✅ | Runtime downloader | Mixed | Mixed | ✅ |
 | Zero telemetry / tracking | ✅ | Telemetry | Telemetry | Telemetry | ✅ |
 
-## Why is the jar ~27 MB?
+## Why is the jar ~41 MB?
 
 Every dependency is **shaded and relocated directly into the jar** instead of being downloaded at runtime.
 
 | | Runtime downloaders | LibreLogin Next |
 |---|---|---|
-| **Size** | ~5 MB stub + 20+ jars downloaded on boot | ~27 MB standalone jar |
+| **Size** | ~5 MB stub + 20+ jars downloaded on boot | ~41 MB standalone jar (about 14 MB of it is the Discord bot library) |
 | **Security** | Executes bytecode fetched over the network — exposed to mirror outages, DNS spoofing and compromised repositories. | Nothing is downloaded from Maven mirrors at startup. |
 | **Startup** | Fails to boot if Maven Central or a mirror is slow, down or rate-limited. | Starts reliably in air-gapped, firewalled and Docker environments. |
 | **Classpath** | Libraries injected into the shared classloader can cause `NoSuchMethodError` clashes. | Every library is relocated to `xyz.kyngs.librelogin.lib.*` — no conflicts with other plugins. |
 
-The only network calls are the optional forbidden-password list download (`forbidden-passwords-download`) and the GitHub update check (`check-for-updates`); both can be disabled.
+The only network calls are the optional forbidden-password list download (`forbidden-passwords-download`) and the GitHub update check (`check-for-updates`), both can be disabled, plus Discord when the `discord` section is enabled.
 
 ## Developer API
 
@@ -279,7 +299,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.github.samupro-dev.LibreLoginNext:API:0.26.4")
+    compileOnly("com.github.samupro-dev.LibreLoginNext:API:0.26.5")
 }
 ```
 

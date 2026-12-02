@@ -6,12 +6,20 @@
 
 package xyz.kyngs.librelogin.paper;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.md_5.bungee.api.ChatMessageType;
 import net.md_5.bungee.api.chat.TextComponent;
+import org.bukkit.Bukkit;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
+import org.bukkit.plugin.java.JavaPlugin;
 import xyz.kyngs.librelogin.common.util.ComponentBridge;
+import xyz.kyngs.librelogin.lib.adventure.bossbar.BossBar;
 import xyz.kyngs.librelogin.lib.adventure.text.Component;
 import xyz.kyngs.librelogin.lib.adventure.title.Title;
 
@@ -27,6 +35,11 @@ public final class PaperAdventure {
 
     private static final boolean NATIVE = detectNative();
     private static final boolean HEX_COLORS = detectHexColors();
+    // The boss bar shown for each relocated one, native Adventure or Bukkit. Weak, so bars nobody
+    // holds go away.
+    private static final Map<BossBar, Object> BOSS_BARS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static volatile boolean nativeBossBars = NATIVE;
 
     private PaperAdventure() {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
@@ -174,6 +187,66 @@ public final class PaperAdventure {
             }
         }
         event.disallow(result, legacy(reason));
+    }
+
+    /**
+     * Shows a boss bar to a player, or updates it if already shown.
+     *
+     * @param player the player
+     * @param bar the boss bar
+     */
+    public static void showBossBar(Player player, BossBar bar) {
+        onMainThread(() -> {
+            if (nativeBossBars) {
+                try {
+                    PaperNativeAdventure.showBossBar(player, bar, BOSS_BARS);
+                    return;
+                } catch (LinkageError e) {
+                    // Adventure before 4.9 (Paper 1.16.5) has no BossBar#progress: use Bukkit.
+                    nativeBossBars = false;
+                    BOSS_BARS.remove(bar);
+                }
+            }
+            var shown =
+                    (org.bukkit.boss.BossBar)
+                            BOSS_BARS.computeIfAbsent(
+                                    bar,
+                                    b ->
+                                            Bukkit.createBossBar(
+                                                    "",
+                                                    BarColor.valueOf(b.color().name()),
+                                                    BarStyle.SOLID));
+            shown.setTitle(legacy(bar.name()));
+            shown.setProgress(bar.progress());
+            shown.addPlayer(player);
+        });
+    }
+
+    /**
+     * Hides a boss bar from a player.
+     *
+     * @param player the player
+     * @param bar the boss bar
+     */
+    public static void hideBossBar(Player player, BossBar bar) {
+        onMainThread(() -> {
+            var shown = BOSS_BARS.remove(bar);
+            if (shown instanceof org.bukkit.boss.BossBar legacyBar) {
+                legacyBar.removeAll();
+            } else if (shown != null) {
+                PaperNativeAdventure.hideBossBar(player, shown);
+            }
+        });
+    }
+
+    // Boss bars are server state: change them on the main thread (reminders run asynchronously).
+    private static void onMainThread(Runnable task) {
+        if (Bukkit.isPrimaryThread()) {
+            task.run();
+        } else {
+            Bukkit.getScheduler()
+                    .runTask(JavaPlugin.getProvidingPlugin(PaperAdventure.class), task);
+        }
     }
 
     private static int ticks(java.time.Duration duration) {

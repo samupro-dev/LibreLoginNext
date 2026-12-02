@@ -39,6 +39,7 @@ import xyz.kyngs.librelogin.common.event.events.AuthenticPasswordChangeEvent;
 import xyz.kyngs.librelogin.common.event.events.AuthenticPremiumLoginSwitchEvent;
 import xyz.kyngs.librelogin.common.listener.AuthenticListeners;
 import xyz.kyngs.librelogin.common.server.AuthenticServerHandler;
+import xyz.kyngs.librelogin.common.totp.RecoveryCodes;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
 import xyz.kyngs.librelogin.lib.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -330,6 +331,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
             } catch (IOException e) {
                 plugin.getLogger().warn("Failed to reload forbidden passwords: {}", e.getMessage());
             }
+            plugin.loadBlockedEmailDomains();
 
             plugin.getCommandProvider().injectMessages();
             audience.sendMessage(getMessage("info.reloaded"));
@@ -373,6 +375,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
             } catch (IOException e) {
                 plugin.getLogger().warn("Failed to reload forbidden passwords: {}", e.getMessage());
             }
+            plugin.loadBlockedEmailDomains();
 
             audience.sendMessage(getMessage("info.reloaded"));
         });
@@ -454,6 +457,12 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
                                     user.getSecret() != null
                                             ? "info.value-enabled"
                                             : "info.value-disabled"),
+                            "%recovery_codes%",
+                            String.valueOf(RecoveryCodes.count(user.getRecoveryCodes())),
+                            "%discord%",
+                            user.getDiscordId() == null
+                                    ? text("info.value-na")
+                                    : user.getDiscordId(),
                             "%email%",
                             user.getEmail() == null ? text("info.value-na") : user.getEmail(),
                             "%ip%",
@@ -570,13 +579,17 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
 
             user.setHashedPassword(null);
             user.setSecret(null);
+            user.setRecoveryCodes(null);
             user.setIp(null);
             user.setLastAuthentication(null);
             user.setPremiumUUID(null);
             // The name can now be registered by someone else; the old recovery address must
             // not keep access to it through /email reset.
             user.setEmail(null);
+            var oldDiscord = clearDiscordLink(user);
+            forgetPendingReset(user);
             getDatabaseProvider().updateUser(user);
+            fireDiscordUnlinked(user, null, oldDiscord);
 
             audience.sendMessage(getMessage("info.edited"));
         });
@@ -601,6 +614,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
 
             audience.sendMessage(getMessage("info.deleting"));
 
+            forgetPendingReset(user);
             getDatabaseProvider().deleteUser(user);
 
             audience.sendMessage(getMessage("info.deleted"));
@@ -630,6 +644,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
 
             audience.sendMessage(getMessage("info.deleting"));
 
+            forgetPendingReset(user);
             getDatabaseProvider().deleteUser(user);
 
             audience.sendMessage(getMessage("info.user-forgotten", "%name%", name));
@@ -716,6 +731,10 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     public CompletionStage<Void> onUserRegister(Audience audience, String name, String password) {
         return runAsync(() -> {
             requireNoSpaces(password);
+            // Same rules as /register: forbidden and too short passwords are refused.
+            if (!plugin.validPassword(password)) {
+                throw new InvalidCommandArgument(getMessage("error.forbidden-password"));
+            }
             audience.sendMessage(getMessage("info.registering"));
 
             var user = getDatabaseProvider().getByName(name);
@@ -772,8 +791,9 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
 
             audience.sendMessage(getMessage("info.logging-in"));
 
+            // Staff vouch for the player: no required email step (mail.require-email).
             plugin.getAuthorizationProvider()
-                    .authorize(user, target, AuthenticatedEvent.AuthenticationReason.LOGIN);
+                    .authorize(user, target, AuthenticatedEvent.AuthenticationReason.LOGIN, false);
 
             audience.sendMessage(getMessage("info.logged-in"));
         });
@@ -797,6 +817,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
             audience.sendMessage(getMessage("info.editing"));
 
             user.setSecret(null);
+            user.setRecoveryCodes(null);
             revokeSessions(user);
             getDatabaseProvider().updateUser(user);
 
@@ -822,6 +843,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
             audience.sendMessage(getMessage("info.editing"));
 
             user.setEmail(null);
+            forgetPendingReset(user);
             getDatabaseProvider().updateUser(user);
 
             audience.sendMessage(getMessage("info.edited"));
@@ -851,6 +873,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
             audience.sendMessage(getMessage("info.editing"));
 
             user.setEmail(email.trim());
+            forgetPendingReset(user);
             getDatabaseProvider().updateUser(user);
 
             audience.sendMessage(getMessage("info.edited"));
@@ -886,6 +909,47 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
                     .unsafeFire(
                             plugin.getEventTypes().passwordChange,
                             new AuthenticPasswordChangeEvent<>(user, null, plugin, old));
+        });
+    }
+
+    /**
+     * Shows the newest logins of a user (login-history-size).
+     *
+     * @param audience the audience receiving output
+     * @param name the username
+     * @return a completion stage representing execution
+     */
+    @Subcommand("user history")
+    @CommandPermission("librelogin.admin.user.history")
+    @Syntax("{@@syntax.user-history}")
+    @CommandCompletion("%autocomplete.user-history")
+    public CompletionStage<Void> onUserHistory(Audience audience, String name) {
+        return runAsync(() -> {
+            var user = getUserOtherWiseInform(name);
+            var history =
+                    getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider
+                            ? provider.getLoginHistory(user.getUuid(), 100)
+                            : java.util.List.<AuthenticDatabaseProvider.LoginRecord>of();
+            if (history.isEmpty()) {
+                audience.sendMessage(
+                        getMessage("info.history-empty", "%name%", user.getLastNickname()));
+                return;
+            }
+            audience.sendMessage(getMessage("info.history", "%name%", user.getLastNickname()));
+            for (var record : history) {
+                audience.sendMessage(
+                        getMessage(
+                                "info.history-entry",
+                                "%date%",
+                                DATE_TIME_FORMATTER.format(
+                                        java.time.LocalDateTime.ofInstant(
+                                                java.time.Instant.ofEpochMilli(record.time()),
+                                                java.time.ZoneId.systemDefault())),
+                                "%reason%",
+                                record.reason().toLowerCase(java.util.Locale.ROOT),
+                                "%ip%",
+                                record.ip() == null ? text("info.value-na") : record.ip()));
+            }
         });
     }
 
@@ -942,5 +1006,57 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
         if (password.chars().anyMatch(Character::isWhitespace)) {
             throw new InvalidCommandArgument(getMessage("error.password-contains-spaces"));
         }
+    }
+
+    /**
+     * Shows the Discord account linked to a user, or unlinks it with {@code unlink}.
+     *
+     * @param audience the audience receiving output
+     * @param name the username
+     * @param action {@code unlink}, or null to show the link
+     * @return a completion stage representing execution
+     */
+    @Subcommand("user discord")
+    @CommandPermission("librelogin.admin.user.discord")
+    @Syntax("{@@syntax.user-discord}")
+    @CommandCompletion("%autocomplete.user-discord")
+    public CompletionStage<Void> onUserDiscord(
+            Audience audience, String name, @co.aikar.commands.annotation.Optional String action) {
+        return runAsync(() -> {
+            var user = getUserOtherWiseInform(name);
+            if (action == null || action.isBlank()) {
+                audience.sendMessage(
+                        getMessage(
+                                "discord.user-info",
+                                "%name%",
+                                user.getLastNickname(),
+                                "%discord%",
+                                user.getDiscordId() == null
+                                        ? text("info.value-na")
+                                        : user.getDiscordId(),
+                                "%2fa%",
+                                text(
+                                        user.isDiscordTwoFactorEnabled()
+                                                ? "info.value-enabled"
+                                                : "info.value-disabled"),
+                                "%alerts%",
+                                text(
+                                        user.isDiscordLoginAlertsEnabled()
+                                                ? "info.value-enabled"
+                                                : "info.value-disabled")));
+                return;
+            }
+            if (!action.trim().equalsIgnoreCase("unlink")) {
+                throw new co.aikar.commands.InvalidCommandArgument(true);
+            }
+            if (user.getDiscordId() == null) {
+                throw new InvalidCommandArgument(getMessage("discord.not-linked"));
+            }
+            var oldDiscord = clearDiscordLink(user);
+            getDatabaseProvider().updateUser(user);
+            fireDiscordUnlinked(user, plugin.getPlayerForUUID(user.getUuid()), oldDiscord);
+            audience.sendMessage(
+                    getMessage("discord.user-unlinked", "%name%", user.getLastNickname()));
+        });
     }
 }

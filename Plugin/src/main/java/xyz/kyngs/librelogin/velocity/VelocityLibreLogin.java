@@ -71,6 +71,10 @@ public class VelocityLibreLogin extends AuthenticLibreLogin<Player, RegisteredSe
     @Override
     protected void enable() {
         super.enable();
+        getLogger()
+                .info(
+                        "auth.forceSecureProfiles is set to false on this proxy so that players"
+                                + " without a Mojang profile key (cracked) can join.");
         if (pluginPresent("packetevents")) {
             try {
                 stopChatBlocker = PacketChatBlocker.start(this);
@@ -167,20 +171,6 @@ public class VelocityLibreLogin extends AuthenticLibreLogin<Player, RegisteredSe
                                                     .orElseGet(this::noLobbyReason)
                                             : noLobbyReason();
                             player.disconnect(reason);
-                            return;
-                        }
-                        if (player.getCurrentServer().isEmpty()) {
-                            return;
-                        }
-                        if (player.getCurrentServer()
-                                .get()
-                                .getServerInfo()
-                                .getName()
-                                .equals(
-                                        result.getAttemptedConnection()
-                                                .getServerInfo()
-                                                .getName())) {
-                            return;
                         }
                     });
         } catch (EventCancelledException ignored) {
@@ -242,6 +232,11 @@ public class VelocityLibreLogin extends AuthenticLibreLogin<Player, RegisteredSe
     @Override
     public Player getPlayerForUUID(UUID uuid) {
         return server.getPlayer(uuid).orElse(null);
+    }
+
+    @Override
+    public boolean hasPermission(Player player, String permission) {
+        return player.hasPermission(permission);
     }
 
     @Override

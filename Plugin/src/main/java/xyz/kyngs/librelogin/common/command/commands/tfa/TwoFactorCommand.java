@@ -13,14 +13,18 @@ import co.aikar.commands.annotation.Default;
 import co.aikar.commands.annotation.Single;
 import co.aikar.commands.annotation.Subcommand;
 import co.aikar.commands.annotation.Syntax;
+import java.util.List;
 import java.util.concurrent.CompletionStage;
+import xyz.kyngs.librelogin.api.database.User;
 import xyz.kyngs.librelogin.api.event.events.WrongPasswordEvent.AuthenticationSource;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.Command;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
+import xyz.kyngs.librelogin.common.totp.RecoveryCodes;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
+import xyz.kyngs.librelogin.lib.adventure.text.Component;
 
 /**
  * Command allowing authorized players to initiate and confirm setup for two-factor authentication
@@ -162,8 +166,88 @@ public class TwoFactorCommand<P> extends Command<P> {
                 throw new InvalidCommandArgument(getMessage("totp.wrong"));
             }
 
-            plugin.getPlatformHandle().kick(player, getMessage("kick.2fa-enabled"));
+            var kick = getMessage("kick.2fa-enabled");
+            var codes = issueRecoveryCodes(user);
+            getDatabaseProvider().updateUser(user);
+            if (!codes.isEmpty()) {
+                // The player is disconnected right away, so the codes go on the disconnect screen.
+                kick =
+                        kick.append(Component.newline())
+                                .append(
+                                        getMessage(
+                                                "totp.recovery-codes-kick",
+                                                "%codes%",
+                                                String.join("\n", codes)));
+            }
+            plugin.getPlatformHandle().kick(player, kick);
         });
+    }
+
+    /**
+     * Replaces the recovery codes of the player's account after password verification.
+     *
+     * @param sender the message audience and command sender
+     * @param password the player's account password
+     * @return a completion stage representing execution
+     */
+    @Subcommand("codes")
+    @Syntax("{@@syntax.2fa-codes}")
+    @CommandCompletion("%autocomplete.2fa-codes")
+    public CompletionStage<Void> onRecoveryCodes(Audience sender, @Single String password) {
+        return runAsync(() -> {
+            var player = getPlayer(sender);
+            checkAuthorized(player);
+            var user = getUser(player);
+
+            if (user.getSecret() == null) {
+                throw new InvalidCommandArgument(getMessage("error.2fa-not-enabled"));
+            }
+            if (plugin.getConfiguration().get(ConfigurationKeys.TOTP_RECOVERY_CODES) <= 0) {
+                throw new InvalidCommandArgument(getMessage("error.command-disabled"));
+            }
+            checkPassword(user, player, password);
+
+            var codes = issueRecoveryCodes(user);
+            getDatabaseProvider().updateUser(user);
+            sender.sendMessage(
+                    getMessage(
+                            "totp.recovery-codes",
+                            "%codes%",
+                            String.join("\n", codes),
+                            "%codes-inline%",
+                            String.join(" ", codes)));
+        });
+    }
+
+    /**
+     * Replaces the user's recovery codes with new ones and returns them; the caller saves the user.
+     * Empty when recovery codes are disabled.
+     */
+    private List<String> issueRecoveryCodes(User user) {
+        var count = plugin.getConfiguration().get(ConfigurationKeys.TOTP_RECOVERY_CODES);
+        if (count <= 0) {
+            user.setRecoveryCodes(null);
+            return List.of();
+        }
+        var codes = RecoveryCodes.generate(count);
+        user.setRecoveryCodes(RecoveryCodes.hash(codes, plugin.getDefaultCryptoProvider()));
+        return codes;
+    }
+
+    private void checkPassword(User user, P player, String password) {
+        var hashed = user.getHashedPassword();
+        if (hashed == null) {
+            throw new InvalidCommandArgument(getMessage("error.no-password"));
+        }
+        var crypto = getCrypto(hashed);
+        if (crypto == null || !crypto.matches(password, hashed)) {
+            plugin.getEventProvider()
+                    .unsafeFire(
+                            plugin.getEventTypes().wrongPassword,
+                            new AuthenticWrongPasswordEvent<>(
+                                    user, player, plugin, AuthenticationSource.TFA_DISABLE));
+            throw new InvalidCommandArgument(getMessage("error.password-wrong"));
+        }
     }
 
     /**
@@ -186,22 +270,10 @@ public class TwoFactorCommand<P> extends Command<P> {
                 throw new InvalidCommandArgument(getMessage("error.2fa-not-enabled"));
             }
 
-            var hashed = user.getHashedPassword();
-            if (hashed == null) {
-                throw new InvalidCommandArgument(getMessage("error.no-password"));
-            }
-
-            var crypto = getCrypto(hashed);
-            if (!crypto.matches(password, hashed)) {
-                plugin.getEventProvider()
-                        .unsafeFire(
-                                plugin.getEventTypes().wrongPassword,
-                                new AuthenticWrongPasswordEvent<>(
-                                        user, player, plugin, AuthenticationSource.TFA_DISABLE));
-                throw new InvalidCommandArgument(getMessage("error.password-wrong"));
-            }
+            checkPassword(user, player, password);
 
             user.setSecret(null);
+            user.setRecoveryCodes(null);
             revokeSessions(user);
             getDatabaseProvider().updateUser(user);
 

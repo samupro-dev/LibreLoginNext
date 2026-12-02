@@ -44,6 +44,25 @@ class HardeningTest {
     }
 
     @Test
+    void blocksEmailDomainsAndSubdomains() {
+        var blocked = new java.util.HashSet<String>();
+        for (var entry :
+                java.util.List.of("Mailinator.com", "@yopmail.com", "*.tempmail.org.", " ")) {
+            var domain = GeneralUtil.normalizeDomain(entry);
+            if (domain != null) blocked.add(domain);
+        }
+        assertEquals(java.util.Set.of("mailinator.com", "yopmail.com", "tempmail.org"), blocked);
+        assertTrue(GeneralUtil.isBlockedEmailDomain("a@mailinator.com", blocked));
+        assertTrue(GeneralUtil.isBlockedEmailDomain("a@EU.Mailinator.COM ", blocked));
+        assertTrue(GeneralUtil.isBlockedEmailDomain("a@x.tempmail.org", blocked));
+        assertFalse(GeneralUtil.isBlockedEmailDomain("a@notmailinator.com", blocked));
+        assertFalse(GeneralUtil.isBlockedEmailDomain("a@example.com", blocked));
+        assertFalse(GeneralUtil.isBlockedEmailDomain("a@example.com", java.util.Set.of()));
+        assertNull(GeneralUtil.normalizeDomain("not a domain"));
+        assertNull(GeneralUtil.normalizeDomain("<script>.com"));
+    }
+
+    @Test
     void escapesHtml() {
         assertEquals("&lt;b&gt;&amp;&quot;&#39;", GeneralUtil.escapeHtml("<b>&\"'"));
         assertEquals("", GeneralUtil.escapeHtml(null));

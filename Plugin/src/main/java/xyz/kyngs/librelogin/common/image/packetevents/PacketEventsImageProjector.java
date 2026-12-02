@@ -84,12 +84,14 @@ public class PacketEventsImageProjector<P, S> extends AuthenticImageProjector<P,
      * Checks whether a client can show the QR code map.
      *
      * @param version the client version, or {@code null} if not known yet
-     * @return {@code true} for release clients from 1.13, where the map ID is an item tag
+     * @return {@code true} for release clients from 1.14. On 1.13.x PacketEvents 2.14.0 encodes the
+     *     filled map with the wrong item ID (1.13.2 clients get a brown bed), so those clients get
+     *     the secret key in chat instead.
      */
     static boolean supports(@Nullable ClientVersion version) {
         return version != null
                 && version.isRelease()
-                && version.isNewerThanOrEquals(ClientVersion.V_1_13);
+                && version.isNewerThanOrEquals(ClientVersion.V_1_14);
     }
 
     // The map ID is an NBT tag before 1.20.5 and a component since; PacketEvents writes the one

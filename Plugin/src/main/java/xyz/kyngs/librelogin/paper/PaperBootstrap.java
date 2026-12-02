@@ -123,7 +123,8 @@ public class PaperBootstrap extends JavaPlugin implements LibreLoginProvider<Pla
     }
 
     private static final class LockdownListener implements Listener {
-        @EventHandler(priority = EventPriority.LOWEST)
+        // HIGHEST: the denial is the last word (MONITOR must not change the result).
+        @EventHandler(priority = EventPriority.HIGHEST)
         public void onPreLogin(AsyncPlayerPreLoginEvent event) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, LOCKDOWN_REASON);
         }

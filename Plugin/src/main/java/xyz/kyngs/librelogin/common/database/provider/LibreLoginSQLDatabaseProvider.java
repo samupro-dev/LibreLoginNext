@@ -94,6 +94,20 @@ public abstract class LibreLoginSQLDatabaseProvider
                 .build();
     }
 
+    /**
+     * Returns the cached copy of a freshly read account when there is one, so every caller edits
+     * the same object; otherwise caches the new one.
+     *
+     * @param user the account read from the database
+     * @return the shared copy
+     */
+    private User canonical(User user) {
+        var cached = userByUuidCache.getIfPresent(user.getUuid());
+        if (cached != null) return cached;
+        cacheUser(user);
+        return user;
+    }
+
     private void cacheUser(User user) {
         if (user == null) return;
         userByUuidCache.put(user.getUuid(), user);
@@ -157,6 +171,42 @@ public abstract class LibreLoginSQLDatabaseProvider
     }
 
     @Override
+    public @Nullable User getByDiscordId(String discordId) {
+        plugin.reportMainThread();
+        return connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "SELECT * FROM librepremium_data WHERE discord_id=?")) {
+                ps.setString(1, discordId);
+                try (var rs = ps.executeQuery()) {
+                    var user = getUserFromResult(rs);
+                    if (user == null) return null;
+                    // Callers edit the shared copy, so a later save cannot undo an unlink.
+                    var shared = canonical(user);
+                    return discordId.equals(shared.getDiscordId()) ? shared : null;
+                }
+            }
+        });
+    }
+
+    @Override
+    public long countByEmail(String email, UUID except) {
+        plugin.reportMainThread();
+        return connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "SELECT COUNT(*) FROM librepremium_data WHERE LOWER(email)=? AND"
+                                    + " uuid<>?")) {
+                ps.setString(1, email.trim().toLowerCase(java.util.Locale.ROOT));
+                ps.setString(2, except.toString());
+                try (var rs = ps.executeQuery()) {
+                    return rs.next() ? rs.getLong(1) : 0L;
+                }
+            }
+        });
+    }
+
+    @Override
     public Collection<User> getByIP(String ip) {
         plugin.reportMainThread();
         return connector.runQuery(connection -> {
@@ -167,8 +217,7 @@ public abstract class LibreLoginSQLDatabaseProvider
                     var users = new ArrayList<User>();
                     User user;
                     while ((user = getUserFromResult(rs)) != null) {
-                        users.add(user);
-                        cacheUser(user);
+                        users.add(canonical(user));
                     }
                     return users;
                 }
@@ -209,8 +258,8 @@ public abstract class LibreLoginSQLDatabaseProvider
                 var users = new ArrayList<User>();
                 User user;
                 while ((user = getUserFromResult(rs)) != null) {
-                    users.add(user);
-                    cacheUser(user);
+                    var cached = userByUuidCache.getIfPresent(user.getUuid());
+                    users.add(cached != null ? cached : user);
                 }
                 return users;
             }
@@ -275,21 +324,27 @@ public abstract class LibreLoginSQLDatabaseProvider
             var joinDate = rs.getTimestamp("joined");
             var lastSeen = rs.getTimestamp("last_seen");
 
-            return new AuthenticUser(
-                    id,
-                    premiumUUID == null ? null : UUID.fromString(premiumUUID),
-                    hashedPassword == null
-                            ? null
-                            : LegacyHashNormalizer.normalize(
-                                    new HashedPassword(hashedPassword, salt, algo)),
-                    lastNickname,
-                    joinDate,
-                    lastSeen,
-                    rs.getString("secret"),
-                    rs.getString("ip"),
-                    rs.getTimestamp("last_authentication"),
-                    rs.getString("last_server"),
-                    rs.getString("email"));
+            var user =
+                    new AuthenticUser(
+                            id,
+                            premiumUUID == null ? null : UUID.fromString(premiumUUID),
+                            hashedPassword == null
+                                    ? null
+                                    : LegacyHashNormalizer.normalize(
+                                            new HashedPassword(hashedPassword, salt, algo)),
+                            lastNickname,
+                            joinDate,
+                            lastSeen,
+                            rs.getString("secret"),
+                            rs.getString("ip"),
+                            rs.getTimestamp("last_authentication"),
+                            rs.getString("last_server"),
+                            rs.getString("email"));
+            // New users never have codes, so the INSERT statements leave this column out.
+            user.setRecoveryCodes(rs.getString("recovery_codes"));
+            user.setDiscordId(rs.getString("discord_id"));
+            user.setDiscordFlags(rs.getInt("discord_flags"));
+            return user;
         } else {
             return null;
         }
@@ -304,8 +359,9 @@ public abstract class LibreLoginSQLDatabaseProvider
                             "INSERT INTO librepremium_data(uuid, premium_uuid,"
                                     + " hashed_password, salt, algo, last_nickname, joined,"
                                     + " last_seen, secret, ip, last_authentication,"
-                                    + " last_server, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,"
-                                    + " ?, ?, ?, ?)")) {
+                                    + " last_server, email, recovery_codes, discord_id,"
+                                    + " discord_flags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+                                    + " ?, ?, ?, ?, ?)")) {
                 insertToStatement(ps, user);
                 ps.executeUpdate();
             }
@@ -361,9 +417,11 @@ public abstract class LibreLoginSQLDatabaseProvider
                         - before;
         logMigrationSummary(
                 users.size(), imported, valid.size() - imported - failed, invalid, failed);
-        for (User user : valid) {
-            cacheUser(user);
-        }
+        // Not cached: INSERT IGNORE may have skipped some of them as duplicates, and a cached
+        // import would then overwrite the existing account on its next save.
+        userByUuidCache.invalidateAll();
+        userByNameCache.invalidateAll();
+        userByPremiumUuidCache.invalidateAll();
     }
 
     private static final int INSERT_CHUNK_SIZE = 1000;
@@ -378,8 +436,9 @@ public abstract class LibreLoginSQLDatabaseProvider
                                     + getIgnoreSyntax()
                                     + " INTO librepremium_data(uuid, premium_uuid, hashed_password,"
                                     + " salt, algo, last_nickname, joined, last_seen, secret, ip,"
-                                    + " last_authentication, last_server, email) VALUES (?, ?, ?,"
-                                    + " ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                    + " last_authentication, last_server, email, recovery_codes,"
+                                    + " discord_id, discord_flags) VALUES (?, ?, ?, ?, ?, ?, ?, ?,"
+                                    + " ?, ?, ?, ?, ?, ?, ?, ?)"
                                     + getIgnoreSuffix())) {
                 for (User user : chunk) {
                     insertToStatement(ps, user);
@@ -439,7 +498,8 @@ public abstract class LibreLoginSQLDatabaseProvider
                                     + " INTO librepremium_data(uuid, premium_uuid,"
                                     + " hashed_password, salt, algo, last_nickname, joined,"
                                     + " last_seen, secret, ip, last_authentication,"
-                                    + " last_server, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?,"
+                                    + " last_server, email, recovery_codes, discord_id,"
+                                    + " discord_flags) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
                                     + " ?, ?, ?, ?, ?)"
                                     + getIgnoreSuffix())) {
                 insertToStatement(ps, user);
@@ -478,6 +538,12 @@ public abstract class LibreLoginSQLDatabaseProvider
         ps.setTimestamp(11, user.getLastAuthentication());
         ps.setString(12, user.getLastServer());
         ps.setString(13, user.getEmail());
+        ps.setString(14, user.getRecoveryCodes());
+        ps.setString(15, user.getDiscordId());
+        ps.setInt(
+                16,
+                (user.isDiscordTwoFactorEnabled() ? 1 : 0)
+                        | (user.isDiscordLoginAlertsEnabled() ? 2 : 0));
     }
 
     @Override
@@ -502,7 +568,8 @@ public abstract class LibreLoginSQLDatabaseProvider
                             "UPDATE librepremium_data SET premium_uuid=?,"
                                     + " hashed_password=?, salt=?, algo=?, last_nickname=?,"
                                     + " joined=?, last_seen=?, secret=?, ip=?,"
-                                    + " last_authentication=?, last_server=?, email=? WHERE"
+                                    + " last_authentication=?, last_server=?, email=?,"
+                                    + " recovery_codes=?, discord_id=?, discord_flags=? WHERE"
                                     + " uuid=?")) {
                 ps.setString(
                         1, user.getPremiumUUID() == null ? null : user.getPremiumUUID().toString());
@@ -523,11 +590,86 @@ public abstract class LibreLoginSQLDatabaseProvider
                 ps.setTimestamp(10, user.getLastAuthentication());
                 ps.setString(11, user.getLastServer());
                 ps.setString(12, user.getEmail());
-                ps.setString(13, user.getUuid().toString());
+                ps.setString(13, user.getRecoveryCodes());
+                ps.setString(14, user.getDiscordId());
+                ps.setInt(
+                        15,
+                        user instanceof AuthenticUser authentic ? authentic.getDiscordFlags() : 0);
+                ps.setString(16, user.getUuid().toString());
+                if (ps.executeUpdate() == 0) {
+                    plugin.getLogger()
+                            .warn(
+                                    "Saving account "
+                                            + user.getLastNickname()
+                                            + " changed nothing: it was deleted meanwhile.");
+                }
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public void addLoginRecord(UUID uuid, LoginRecord record, int keep) {
+        plugin.reportMainThread();
+        connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "INSERT INTO librepremium_login_history (uuid, logged_at, ip, reason)"
+                                    + " VALUES (?, ?, ?, ?)")) {
+                ps.setString(1, uuid.toString());
+                ps.setLong(2, record.time());
+                ps.setString(3, record.ip());
+                ps.setString(4, record.reason());
+                ps.executeUpdate();
+            }
+            // Everything older than the keep-th newest record goes. The derived table lets MySQL
+            // and MariaDB read the table being deleted from; with fewer records the sub-query
+            // is empty and nothing is deleted.
+            try (var ps =
+                    connection.prepareStatement(
+                            "DELETE FROM librepremium_login_history WHERE uuid=? AND logged_at <"
+                                    + " (SELECT logged_at FROM (SELECT logged_at FROM"
+                                    + " librepremium_login_history WHERE uuid=? ORDER BY logged_at"
+                                    + " DESC LIMIT 1 OFFSET ?) newest)")) {
+                ps.setString(1, uuid.toString());
+                ps.setString(2, uuid.toString());
+                ps.setInt(3, keep - 1);
                 ps.executeUpdate();
             }
             return null;
         });
+    }
+
+    @Override
+    public java.util.List<LoginRecord> getLoginHistory(UUID uuid, int limit) {
+        plugin.reportMainThread();
+        return connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "SELECT logged_at, ip, reason FROM librepremium_login_history WHERE"
+                                    + " uuid=? ORDER BY logged_at DESC")) {
+                ps.setString(1, uuid.toString());
+                ps.setMaxRows(limit);
+                try (var rs = ps.executeQuery()) {
+                    var records = new ArrayList<LoginRecord>();
+                    while (rs.next()) {
+                        records.add(
+                                new LoginRecord(rs.getLong(1), rs.getString(2), rs.getString(3)));
+                    }
+                    return records;
+                }
+            }
+        });
+    }
+
+    private static void deleteLoginHistory(java.sql.Connection connection, UUID uuid)
+            throws SQLException {
+        try (var ps =
+                connection.prepareStatement(
+                        "DELETE FROM librepremium_login_history WHERE uuid=?")) {
+            ps.setString(1, uuid.toString());
+            ps.executeUpdate();
+        }
     }
 
     @Override
@@ -536,6 +678,14 @@ public abstract class LibreLoginSQLDatabaseProvider
         connector.runQuery(connection -> {
             try (var ps =
                     connection.prepareStatement("DELETE FROM librepremium_data WHERE uuid=?")) {
+                ps.setString(1, user.getUuid().toString());
+                ps.executeUpdate();
+            }
+            deleteLoginHistory(connection, user.getUuid());
+            // Erasing an account also erases its archived copy (GDPR).
+            try (var ps =
+                    connection.prepareStatement(
+                            "DELETE FROM librepremium_data_archive WHERE uuid=?")) {
                 ps.setString(1, user.getUuid().toString());
                 ps.executeUpdate();
             }
@@ -568,6 +718,15 @@ public abstract class LibreLoginSQLDatabaseProvider
         plugin.reportMainThread();
         var cutoff = java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusDays(days));
         int affected = deleteInBatches("last_seen < ?", cutoff);
+        // Archived copies follow the same retention (last_seen is stored like in the main table).
+        connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "DELETE FROM librepremium_data_archive WHERE last_seen < ?")) {
+                ps.setTimestamp(1, cutoff);
+                return ps.executeUpdate();
+            }
+        });
         userByUuidCache.invalidateAll();
         userByNameCache.invalidateAll();
         userByPremiumUuidCache.invalidateAll();
@@ -604,6 +763,7 @@ public abstract class LibreLoginSQLDatabaseProvider
      */
     private int deleteInBatches(String where, Object... parameters) {
         int total = 0;
+        var purged = new ArrayList<String>();
         while (true) {
             int deleted =
                     connector.runQuery(connection -> {
@@ -628,19 +788,48 @@ public abstract class LibreLoginSQLDatabaseProvider
                         }
                         var marks =
                                 String.join(",", java.util.Collections.nCopies(uuids.size(), "?"));
+                        // The login history goes with the accounts.
+                        int deletedRows;
+                        // The condition is checked again: an account that logged in or
+                        // registered since the SELECT is not deleted.
                         try (var ps =
                                 connection.prepareStatement(
                                         "DELETE FROM librepremium_data WHERE uuid IN ("
                                                 + marks
+                                                + ") AND ("
+                                                + where
                                                 + ")")) {
+                            int index = 1;
+                            for (var uuid : uuids) {
+                                ps.setString(index++, uuid);
+                            }
+                            for (var parameter : parameters) {
+                                ps.setObject(index++, parameter);
+                            }
+                            deletedRows = ps.executeUpdate();
+                        }
+                        purged.addAll(uuids);
+                        // The login history goes with the accounts that were deleted.
+                        try (var ps =
+                                connection.prepareStatement(
+                                        "DELETE FROM librepremium_login_history WHERE uuid IN ("
+                                                + marks
+                                                + ") AND NOT EXISTS (SELECT 1 FROM"
+                                                + " librepremium_data WHERE librepremium_data.uuid"
+                                                + " = librepremium_login_history.uuid)")) {
                             for (int i = 0; i < uuids.size(); i++) {
                                 ps.setString(i + 1, uuids.get(i));
                             }
-                            return ps.executeUpdate();
+                            ps.executeUpdate();
                         }
+                        return deletedRows;
                     });
             total += deleted;
             if (deleted < DELETE_BATCH) {
+                // Other proxies must not keep (and save back) the deleted accounts.
+                for (var uuid : purged) {
+                    broadcastInvalidate(UUID.fromString(uuid));
+                }
                 return total;
             }
         }
@@ -658,11 +847,12 @@ public abstract class LibreLoginSQLDatabaseProvider
                                 "INSERT INTO librepremium_data_archive (uuid, premium_uuid,"
                                     + " hashed_password, salt, algo, last_nickname, joined,"
                                     + " last_seen, secret, ip, last_authentication, last_server,"
-                                    + " email, archived_at) SELECT uuid, premium_uuid,"
-                                    + " hashed_password, salt, algo, last_nickname, joined,"
-                                    + " last_seen, secret, ip, last_authentication, last_server,"
-                                    + " email, CURRENT_TIMESTAMP FROM librepremium_data WHERE"
-                                    + " uuid=?")) {
+                                    + " email, recovery_codes, discord_id, discord_flags,"
+                                    + " archived_at) SELECT uuid, premium_uuid, hashed_password,"
+                                    + " salt, algo, last_nickname, joined, last_seen, secret, ip,"
+                                    + " last_authentication, last_server, email, recovery_codes,"
+                                    + " discord_id, discord_flags, CURRENT_TIMESTAMP FROM"
+                                    + " librepremium_data WHERE uuid=?")) {
                     ps.setString(1, user.getUuid().toString());
                     ps.executeUpdate();
                 }
@@ -671,6 +861,7 @@ public abstract class LibreLoginSQLDatabaseProvider
                     ps.setString(1, user.getUuid().toString());
                     ps.executeUpdate();
                 }
+                deleteLoginHistory(connection, user.getUuid());
                 connection.commit();
                 return null;
             } catch (SQLException e) {
@@ -721,7 +912,7 @@ public abstract class LibreLoginSQLDatabaseProvider
 
             var columns = getColumnNames(connection);
 
-            if (existed)
+            if (existed && !indexExists(connection, "librepremium_data", "premium_uuid_index"))
                 try (var ps = connection.prepareStatement(addUnique("premium_uuid"))) {
                     ps.executeUpdate();
                 } catch (SQLException ignored) {
@@ -768,25 +959,52 @@ public abstract class LibreLoginSQLDatabaseProvider
                     ps.executeUpdate();
                 }
             }
+            if (!columns.contains("discord_id")) {
+                try (var ps =
+                        connection.prepareStatement(
+                                "ALTER TABLE librepremium_data ADD COLUMN discord_id VARCHAR(32)"
+                                        + " NULL DEFAULT NULL")) {
+                    ps.executeUpdate();
+                }
+            }
+            if (!columns.contains("discord_flags")) {
+                try (var ps =
+                        connection.prepareStatement(
+                                "ALTER TABLE librepremium_data ADD COLUMN discord_flags INTEGER NOT"
+                                        + " NULL DEFAULT 0")) {
+                    ps.executeUpdate();
+                }
+            }
+            if (!columns.contains("recovery_codes")) {
+                try (var ps =
+                        connection.prepareStatement(
+                                "ALTER TABLE librepremium_data ADD COLUMN recovery_codes TEXT"
+                                        + " NULL")) {
+                    ps.executeUpdate();
+                }
+            }
 
-            if (existed)
+            if (existed && !indexExists(connection, "librepremium_data", "last_nickname_index"))
                 try (var ps = connection.prepareStatement(addUnique("last_nickname"))) {
                     ps.executeUpdate();
                 } catch (SQLException ignored) {
                     // Index already exists
                 }
 
-            try (var ps = connection.prepareStatement(addIndex("ip_index", "ip"))) {
-                ps.executeUpdate();
-            } catch (SQLException ignored) {
-                // Index already exists
-            }
+            if (!indexExists(connection, "librepremium_data", "ip_index"))
+                try (var ps = connection.prepareStatement(addIndex("ip_index", "ip"))) {
+                    ps.executeUpdate();
+                } catch (SQLException ignored) {
+                    // Index already exists
+                }
 
-            try (var ps = connection.prepareStatement(addIndex("last_seen_index", "last_seen"))) {
-                ps.executeUpdate();
-            } catch (SQLException ignored) {
-                // Index already exists
-            }
+            if (!indexExists(connection, "librepremium_data", "last_seen_index"))
+                try (var ps =
+                        connection.prepareStatement(addIndex("last_seen_index", "last_seen"))) {
+                    ps.executeUpdate();
+                } catch (SQLException ignored) {
+                    // Index already exists
+                }
 
             try (var ps =
                     connection.prepareStatement(
@@ -796,13 +1014,81 @@ public abstract class LibreLoginSQLDatabaseProvider
             } catch (SQLException ignored) {
                 // Already exists
             }
+            var archiveColumns = columnsOf(connection, "librepremium_data_archive");
+            if (!archiveColumns.contains("archived_at"))
+                try (var ps =
+                        connection.prepareStatement(
+                                "ALTER TABLE librepremium_data_archive ADD COLUMN archived_at"
+                                        + " TIMESTAMP NULL")) {
+                    ps.executeUpdate();
+                } catch (SQLException ignored) {
+                    // Column already exists
+                }
+            // Archives created before these columns existed (CREATE TABLE ... AS SELECT copies
+            // the columns of that time only).
+            for (var column :
+                    new String[] {
+                        "recovery_codes TEXT NULL",
+                        "discord_id VARCHAR(32) NULL",
+                        "discord_flags INTEGER NULL"
+                    }) {
+                if (archiveColumns.contains(column.substring(0, column.indexOf(' ')))) continue;
+                try (var ps =
+                        connection.prepareStatement(
+                                "ALTER TABLE librepremium_data_archive ADD COLUMN " + column)) {
+                    ps.executeUpdate();
+                } catch (SQLException ignored) {
+                    // Column already exists
+                }
+            }
+
+            // One Discord account per LibreLogin account; also makes Discord lookups indexed.
+            // Every supported engine allows several NULLs in a unique index.
+            if (!indexExists(connection, "librepremium_data", "discord_id_index"))
+                try (var ps =
+                        connection.prepareStatement(
+                                "CREATE UNIQUE INDEX discord_id_index ON"
+                                        + " librepremium_data(discord_id)")) {
+                    ps.executeUpdate();
+                } catch (SQLException unique) {
+                    // Already exists, or duplicate links from before: fall back to a plain index.
+                    try (var ps =
+                            connection.prepareStatement(
+                                    "CREATE INDEX discord_id_index ON"
+                                            + " librepremium_data(discord_id)")) {
+                        ps.executeUpdate();
+                    } catch (SQLException ignored) {
+                        // Index already exists
+                    }
+                }
+
+            // Login history (/librelogin user history); BIGINT epoch millis works on every engine.
             try (var ps =
                     connection.prepareStatement(
-                            "ALTER TABLE librepremium_data_archive ADD COLUMN archived_at TIMESTAMP"
-                                    + " NULL")) {
+                            "CREATE TABLE IF NOT EXISTS librepremium_login_history("
+                                    + "uuid VARCHAR(255) NOT NULL,"
+                                    + "logged_at BIGINT NOT NULL,"
+                                    + "ip VARCHAR(255),"
+                                    + "reason VARCHAR(32) NOT NULL)")) {
                 ps.executeUpdate();
-            } catch (SQLException ignored) {
-                // Column already exists
+            }
+            if (!indexExists(connection, "librepremium_login_history", "login_history_uuid_index"))
+                try (var ps =
+                        connection.prepareStatement(
+                                "CREATE INDEX login_history_uuid_index ON"
+                                        + " librepremium_login_history(uuid, logged_at)")) {
+                    ps.executeUpdate();
+                } catch (SQLException ignored) {
+                    // Index already exists
+                }
+
+            var emailIndex = addEmailLookupIndex();
+            if (emailIndex != null) {
+                try (var ps = connection.prepareStatement(emailIndex)) {
+                    ps.executeUpdate();
+                } catch (SQLException ignored) {
+                    // Index already exists or unsupported by this engine version
+                }
             }
 
             var nicknameIndex = addNicknameLookupIndex();
@@ -823,6 +1109,68 @@ public abstract class LibreLoginSQLDatabaseProvider
      */
     protected String nicknameLookupQuery() {
         return "SELECT * FROM librepremium_data WHERE LOWER(last_nickname)=LOWER(?)";
+    }
+
+    /**
+     * Returns the statement creating an index for the case-insensitive email lookup of {@code
+     * countByEmail}.
+     *
+     * @return the SQL statement, or {@code null} if the engine needs none
+     */
+    protected String addEmailLookupIndex() {
+        // Expression index for countByEmail: supported by PostgreSQL and SQLite (3.9+).
+        return "CREATE INDEX IF NOT EXISTS email_lower_index ON librepremium_data(LOWER(email))";
+    }
+
+    /**
+     * Whether a table has an index with this name. Errors read as "no", so the statement is simply
+     * tried as before.
+     */
+    private static boolean indexExists(Connection connection, String table, String index) {
+        try {
+            var meta = connection.getMetaData();
+            for (var name : new String[] {table, table.toUpperCase(Locale.ROOT)}) {
+                try (var rs =
+                        meta.getIndexInfo(
+                                connection.getCatalog(),
+                                connection.getSchema(),
+                                name,
+                                false,
+                                true)) {
+                    while (rs.next()) {
+                        var found = rs.getString("INDEX_NAME");
+                        if (found != null && found.equalsIgnoreCase(index)) return true;
+                    }
+                }
+            }
+        } catch (SQLException | RuntimeException ignored) {
+            // fall back to trying the statement
+        }
+        return false;
+    }
+
+    /**
+     * The lower-case column names of a table, or an empty set if they cannot be read (the
+     * statements are then simply tried as before).
+     */
+    private static java.util.Set<String> columnsOf(Connection connection, String table) {
+        var columns = new java.util.HashSet<String>();
+        try {
+            var meta = connection.getMetaData();
+            for (var name : new String[] {table, table.toUpperCase(Locale.ROOT)}) {
+                try (var rs =
+                        meta.getColumns(
+                                connection.getCatalog(), connection.getSchema(), name, null)) {
+                    while (rs.next()) {
+                        columns.add(rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT));
+                    }
+                }
+                if (!columns.isEmpty()) break;
+            }
+        } catch (SQLException | RuntimeException ignored) {
+            // fall back to trying the statements
+        }
+        return columns;
     }
 
     /**

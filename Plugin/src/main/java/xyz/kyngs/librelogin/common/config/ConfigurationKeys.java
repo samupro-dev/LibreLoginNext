@@ -271,12 +271,30 @@ public final class ConfigurationKeys {
                     """,
                     ConfigurateHelper::getBoolean);
 
+    public static final ConfigurationKey<Boolean> USE_BOSS_BAR =
+            new ConfigurationKey<>(
+                    "use-boss-bar",
+                    false,
+                    """
+                    Display a boss bar to players awaiting authentication, counting down the time left (seconds-to-authorize).
+                    """,
+                    ConfigurateHelper::getBoolean);
+
     public static final ConfigurationKey<Integer> MILLISECONDS_TO_REFRESH_NOTIFICATION =
             new ConfigurationKey<>(
                     "milliseconds-to-refresh-notification",
                     10000,
                     """
                     Interval in milliseconds between repetitive chat and title authentication reminders. Changing it requires a restart; /librelogin reload does not apply it.
+                    """,
+                    ConfigurateHelper::getInt);
+
+    public static final ConfigurationKey<Integer> LOGIN_HISTORY_SIZE =
+            new ConfigurationKey<>(
+                    "login-history-size",
+                    10,
+                    """
+                    How many recent logins are kept per account, shown by /librelogin user history: date, how the player logged in and the IP address, stored as set by privacy.ip-storage-mode. 0 stops recording. Erased with the account by /librelogin user forget and user delete.
                     """,
                     ConfigurateHelper::getInt);
 
@@ -450,6 +468,15 @@ public final class ConfigurationKeys {
                     """,
                     ConfigurateHelper::getInt);
 
+    public static final ConfigurationKey<Integer> TOTP_RECOVERY_CODES =
+            new ConfigurationKey<>(
+                    "totp.recovery-codes",
+                    10,
+                    """
+                    How many single-use recovery codes a player gets when enabling 2FA (shown on the disconnect screen, regenerated with /2fa codes). Each one can replace the 2FA code once, for example after losing the phone. 0 disables recovery codes.
+                    """,
+                    ConfigurateHelper::getInt);
+
     public static final ConfigurationKey<?> DIALOGS =
             ConfigurationKey.getComment(
                     "dialogs",
@@ -538,6 +565,143 @@ public final class ConfigurationKeys {
                     The 'From' sender email address.
                     """,
                     ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<Boolean> MAIL_REQUIRE_EMAIL =
+            new ConfigurationKey<>(
+                    "mail.require-email",
+                    false,
+                    """
+                    Require a verified email address before a player can play. After the right password (login or registration), players without one must enter an address and the code sent to it. Applies to existing accounts too; premium and Bedrock players are not affected, and the librelogin.bypass.email permission skips it. Needs mail.enabled.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
+    public static final ConfigurationKey<Integer> MAIL_MAX_ACCOUNTS_PER_EMAIL =
+            new ConfigurationKey<>(
+                    "mail.max-accounts-per-email",
+                    1,
+                    """
+                    How many accounts can share the same email address. -1 disables the limit.
+                    """,
+                    ConfigurateHelper::getInt);
+
+    public static final ConfigurationKey<List<String>> MAIL_BLOCKED_DOMAINS =
+            new ConfigurationKey<>(
+                    "mail.blocked-domains",
+                    List.of(),
+                    """
+                    Email domains players cannot use (for example disposable email services). A domain also blocks its subdomains; case does not matter.
+                    Example: blocked-domains=["mailinator.com", "guerrillamail.com", "10minutemail.com", "yopmail.com", "tempmail.com"]
+                    """,
+                    ConfigurateHelper::getStringList);
+
+    public static final ConfigurationKey<String> MAIL_BLOCKED_DOMAINS_URL =
+            new ConfigurationKey<>(
+                    "mail.blocked-domains-url",
+                    "",
+                    """
+                    An https:// address of a list of blocked domains, one per line (lines starting with # are skipped). It is downloaded on start and on /librelogin reload into blocked-domains-remote.txt and combined with blocked-domains; if the download fails, the last downloaded copy is used. Only names with a dot are read, so the list cannot block a whole top-level domain. Whoever controls the list decides which addresses are refused: use a source you trust. Empty disables it.
+                    Example: https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf
+                    """,
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<?> DISCORD =
+            ConfigurationKey.getComment(
+                    "discord",
+                    """
+                    Discord integration: account linking, login approval, login alerts, password reset codes and staff notices.
+                    Create a bot at https://discord.com/developers/applications, copy its token and invite it to your Discord server.
+                    Changing this section requires a restart; /librelogin reload does not apply it.
+                    """);
+
+    public static final ConfigurationKey<Boolean> DISCORD_ENABLED =
+            new ConfigurationKey<>(
+                    "discord.enabled",
+                    false,
+                    """
+                    Enable the Discord integration.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
+    public static final ConfigurationKey<String> DISCORD_TOKEN =
+            new ConfigurationKey<>(
+                    "discord.token",
+                    "",
+                    """
+                    The bot token. Keep it secret; you can read it from an environment variable with ${?DISCORD_TOKEN}.
+                    """,
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_GUILD_ID =
+            new ConfigurationKey<>(
+                    "discord.guild-id",
+                    "",
+                    """
+                    The ID of your Discord server, where /link and /unlink are registered. Empty registers them globally (they also work in direct messages with the bot).
+                    """,
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<Boolean> DISCORD_RUN_BOT =
+            new ConfigurationKey<>(
+                    "discord.run-bot",
+                    true,
+                    """
+                    Whether this server runs the bot. With several proxies on Redis, enable it on exactly one: the others send their Discord messages through it.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
+    public static final ConfigurationKey<Boolean> DISCORD_REQUIRE_LINK =
+            new ConfigurationKey<>(
+                    "discord.require-link",
+                    false,
+                    """
+                    Require a linked Discord account before playing. After the password, players without one get a code to type with /link on Discord. Premium and Bedrock players and the librelogin.bypass.discord permission skip it.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
+    public static final ConfigurationKey<Boolean> DISCORD_TWO_FACTOR =
+            new ConfigurationKey<>(
+                    "discord.two-factor",
+                    true,
+                    """
+                    Let players require their approval on Discord for every login (/auth 2fa on). With 2FA enabled too, the 2FA code still works instead.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
+    public static final ConfigurationKey<Boolean> DISCORD_LOGIN_ALERTS =
+            new ConfigurationKey<>(
+                    "discord.login-alerts",
+                    true,
+                    """
+                    Whether newly linked accounts get a Discord message at every login, with a Not me button that ends the session. Players can change it with /auth alerts.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
+    public static final ConfigurationKey<Integer> DISCORD_APPROVAL_TIMEOUT_SECONDS =
+            new ConfigurationKey<>(
+                    "discord.approval-timeout-seconds",
+                    60,
+                    """
+                    How long a login waits for the approval on Discord before the player is disconnected.
+                    """,
+                    ConfigurateHelper::getInt);
+
+    public static final ConfigurationKey<String> DISCORD_STAFF_WEBHOOK_URL =
+            new ConfigurationKey<>(
+                    "discord.staff-webhook-url",
+                    "",
+                    """
+                    A Discord webhook URL for staff notices: lockouts after too many failed attempts, logins denied on Discord and Not me reports. Empty disables it. Works without the bot.
+                    """,
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<Boolean> DISCORD_STAFF_WEBHOOK_REGISTRATIONS =
+            new ConfigurationKey<>(
+                    "discord.staff-webhook-registrations",
+                    false,
+                    """
+                    Also post every new registration to the staff webhook.
+                    """,
+                    ConfigurateHelper::getBoolean);
 
     public static final ConfigurationKey<Boolean> REDIS_ENABLED =
             new ConfigurationKey<>(

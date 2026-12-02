@@ -27,6 +27,7 @@ import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.event.events.AuthenticAuthenticatedEvent;
 import xyz.kyngs.librelogin.common.redis.RedisPubSubHandler;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
+import xyz.kyngs.librelogin.lib.adventure.bossbar.BossBar;
 import xyz.kyngs.librelogin.lib.adventure.text.Component;
 import xyz.kyngs.librelogin.lib.adventure.title.Title;
 
@@ -51,6 +52,16 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
     // interned-string monitor (which other code could share and which was held across DB I/O).
     private final Set<UUID> authorizing;
     private final Map<UUID, String> awaiting2FA;
+    // Password (or session) accepted, waiting for a verified email address: the reason to finish
+    // the authorization with once the address is verified (mail.require-email).
+    private final Map<UUID, AuthenticatedEvent.AuthenticationReason> awaitingEmail =
+            new ConcurrentHashMap<>();
+    // Waiting for the Discord link (discord.require-link), with the reason to finish with.
+    private final Map<UUID, AuthenticatedEvent.AuthenticationReason> awaitingDiscord =
+            new ConcurrentHashMap<>();
+    // When each unauthorized player is kicked (seconds-to-authorize), for the boss bar countdown.
+    private final Map<UUID, Long> deadlines = new ConcurrentHashMap<>();
+    private final Map<UUID, BossBar> bossBars = new ConcurrentHashMap<>();
     // Serializes the session check of authorize() with startTracking() of a newer session.
     private final Object stateLock = new Object();
     private final Cache<UUID, EmailVerifyData> emailConfirmCache;
@@ -120,6 +131,11 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
             unAuthorized.remove(uuid);
             authorized.add(uuid);
             awaiting2FA.remove(uuid);
+            awaitingEmail.remove(uuid);
+            awaitingDiscord.remove(uuid);
+            deadlines.remove(uuid);
+            var player = plugin.getPlayerForUUID(uuid);
+            hideBossBar(uuid, player == null ? null : platformHandle.getAudienceForPlayer(player));
             plugin.cancelTasksForPlayer(uuid);
             kickOtherProxySessions(uuid);
         }
@@ -154,9 +170,15 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
             // Player has already reconnected with a newer session! Abort stale disconnect cleanup.
             return;
         }
-        stopTracking(uuid);
-        awaiting2FA.remove(uuid);
-        authorized.remove(uuid);
+        synchronized (stateLock) {
+            stopTracking(uuid);
+            awaiting2FA.remove(uuid);
+            awaitingEmail.remove(uuid);
+            awaitingDiscord.remove(uuid);
+            deadlines.remove(uuid);
+            bossBars.remove(uuid);
+            authorized.remove(uuid);
+        }
         var dialogs = plugin.getAuthDialogs();
         if (dialogs != null) dialogs.forget(uuid);
         // Retain emailConfirmCache and passwordResetCache across disconnects until their natural
@@ -181,6 +203,22 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
 
     @Override
     public void authorize(User user, P player, AuthenticatedEvent.AuthenticationReason reason) {
+        authorize(user, player, reason, true);
+    }
+
+    /**
+     * Authorizes a player.
+     *
+     * @param user the user
+     * @param player the player
+     * @param reason why the player is authorized
+     * @param checkEmail false to skip the required email check (staff force login)
+     */
+    public void authorize(
+            User user,
+            P player,
+            AuthenticatedEvent.AuthenticationReason reason,
+            boolean checkEmail) {
         var uuid = platformHandle.getUUIDForPlayer(player);
         if (uuid == null) return;
         if (!authorizing.add(uuid)) {
@@ -188,6 +226,15 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
         }
         try {
             if (isAuthorized(player)) {
+                return;
+            }
+
+            if (checkEmail && requiresEmail(user, player, reason)) {
+                awaitEmail(user, player, reason);
+                return;
+            }
+            if (checkEmail && requiresDiscord(user, player, reason)) {
+                awaitDiscord(user, player, reason);
                 return;
             }
 
@@ -204,6 +251,9 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
                 stopTracking(uuid);
                 authorized.add(uuid);
                 awaiting2FA.remove(uuid);
+                awaitingEmail.remove(uuid);
+                awaitingDiscord.remove(uuid);
+                deadlines.remove(uuid);
                 plugin.cancelTasksForPlayer(uuid);
             }
             kickOtherProxySessions(uuid);
@@ -214,6 +264,7 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
                 audience.clearTitle();
                 audience.sendActionBar(Component.empty());
             }
+            hideBossBar(uuid, audience);
             var dialogs = plugin.getAuthDialogs();
             if (dialogs != null) dialogs.clear(player);
             plugin.getEventProvider()
@@ -221,6 +272,7 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
                             plugin.getEventTypes().authenticated,
                             new AuthenticAuthenticatedEvent<>(user, player, plugin, reason));
             plugin.authorize(player, user, audience);
+            plugin.signalAuthContext(player);
 
             if (plugin.getPlayerForUUID(uuid) != player) {
                 // Disconnected during /login: drop the authorized state added above.
@@ -262,21 +314,206 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
             unAuthorized.put(uuid, user.isRegistered());
         }
 
-        var limit = plugin.getConfiguration().get(ConfigurationKeys.SECONDS_TO_AUTHORIZE);
-
-        if (limit > 0) {
-            plugin.cancelOnExit(
-                    plugin.delay(
-                            () -> {
-                                if (!unAuthorized.containsKey(uuid)) return;
-                                platformHandle.kick(
-                                        player, plugin.getMessages().getMessage("kick.time-limit"));
-                            },
-                            limit * 1000L),
-                    player);
-        }
-
+        scheduleTimeLimit(uuid, player);
         sendInitialPrompt(uuid, user, player, audience, 0);
+    }
+
+    /** Kicks the player if still unauthorized after seconds-to-authorize. */
+    private void scheduleTimeLimit(UUID uuid, P player) {
+        var limit = plugin.getConfiguration().get(ConfigurationKeys.SECONDS_TO_AUTHORIZE);
+        if (limit <= 0) {
+            deadlines.remove(uuid);
+            return;
+        }
+        deadlines.put(uuid, System.currentTimeMillis() + limit * 1000L);
+        plugin.cancelOnExit(
+                plugin.delay(
+                        () -> {
+                            if (!unAuthorized.containsKey(uuid)) return;
+                            platformHandle.kick(
+                                    player, plugin.getMessages().getMessage("kick.time-limit"));
+                        },
+                        limit * 1000L),
+                player);
+    }
+
+    /**
+     * Whether the player must verify an email address before being authorized (mail.require-email).
+     * Premium and Bedrock players, and those with librelogin.bypass.email, never need one.
+     *
+     * @param user the user
+     * @param player the player
+     * @param reason why the player would be authorized
+     * @return true if an email address is required first
+     */
+    public boolean requiresEmail(
+            User user, P player, AuthenticatedEvent.AuthenticationReason reason) {
+        if (reason == AuthenticatedEvent.AuthenticationReason.PREMIUM) return false;
+        if (user.getEmail() != null || plugin.getEmailHandler() == null) return false;
+        if (!plugin.getConfiguration().get(ConfigurationKeys.MAIL_REQUIRE_EMAIL)) return false;
+        var uuid = platformHandle.getUUIDForPlayer(player);
+        if (uuid == null || plugin.fromFloodgate(uuid)) return false;
+        return !plugin.hasPermission(player, "librelogin.bypass.email");
+    }
+
+    /**
+     * Whether the player has proven the account (password or session) and now has to verify an
+     * email address.
+     *
+     * @param player the player
+     * @return true if an email address is awaited
+     */
+    public boolean isAwaitingEmail(P player) {
+        var uuid = player == null ? null : platformHandle.getUUIDForPlayer(player);
+        return uuid != null && awaitingEmail.containsKey(uuid);
+    }
+
+    /**
+     * Finishes the authorization held back by {@link #requiresEmail}, after the email address was
+     * verified and saved.
+     *
+     * @param user the user, with the verified email set
+     * @param player the player
+     */
+    public void completeEmail(User user, P player) {
+        var uuid = platformHandle.getUUIDForPlayer(player);
+        // Removed first: the next step (a required Discord link) may hold the login again.
+        var reason = uuid == null ? null : awaitingEmail.remove(uuid);
+        if (reason != null) authorize(user, player, reason);
+    }
+
+    /**
+     * Whether the player must link a Discord account before being authorized
+     * (discord.require-link). Premium and Bedrock players, and those with
+     * librelogin.bypass.discord, never need one.
+     *
+     * @param user the user
+     * @param player the player
+     * @param reason why the player would be authorized
+     * @return true if a Discord link is required first
+     */
+    public boolean requiresDiscord(
+            User user, P player, AuthenticatedEvent.AuthenticationReason reason) {
+        if (reason == AuthenticatedEvent.AuthenticationReason.PREMIUM) return false;
+        if (user.getDiscordId() != null) return false;
+        if (!plugin.getConfiguration().get(ConfigurationKeys.DISCORD_REQUIRE_LINK)) return false;
+        var discord = plugin.getDiscordManager();
+        if (discord == null || !discord.isAvailable()) return false;
+        var uuid = platformHandle.getUUIDForPlayer(player);
+        if (uuid == null || plugin.fromFloodgate(uuid)) return false;
+        return !plugin.hasPermission(player, "librelogin.bypass.discord");
+    }
+
+    /**
+     * Whether the player has proven the account and now has to link Discord.
+     *
+     * @param player the player
+     * @return true if a Discord link is awaited
+     */
+    public boolean isAwaitingDiscord(P player) {
+        var uuid = player == null ? null : platformHandle.getUUIDForPlayer(player);
+        return uuid != null && awaitingDiscord.containsKey(uuid);
+    }
+
+    /**
+     * Finishes the authorization held back by {@link #requiresDiscord}, after the link.
+     *
+     * @param user the user, with the Discord account set
+     * @param player the player
+     */
+    public void completeDiscord(User user, P player) {
+        var uuid = platformHandle.getUUIDForPlayer(player);
+        var reason = uuid == null ? null : awaitingDiscord.remove(uuid);
+        if (reason != null) authorize(user, player, reason);
+    }
+
+    private void awaitDiscord(User user, P player, AuthenticatedEvent.AuthenticationReason reason) {
+        var uuid = platformHandle.getUUIDForPlayer(player);
+        plugin.getDatabaseProvider().updateUser(user);
+        boolean first;
+        synchronized (stateLock) {
+            if (plugin.getPlayerForUUID(uuid) != player || !unAuthorized.containsKey(uuid)) return;
+            unAuthorized.put(uuid, true);
+            first = awaitingDiscord.put(uuid, reason) == null;
+        }
+        if (first) {
+            plugin.cancelTasksForPlayer(uuid);
+            scheduleTimeLimit(uuid, player);
+        }
+        var code = plugin.getDiscordManager().createLinkCode(uuid);
+        var dialogs = plugin.getAuthDialogs();
+        if (dialogs != null) dialogs.showDiscordLink(player, code);
+        var audience = platformHandle.getAudienceForPlayer(player);
+        if (audience != null) {
+            audience.sendMessage(
+                    plugin.getMessages().getMessage("discord.link-code", "%code%", code));
+        }
+    }
+
+    private void awaitEmail(User user, P player, AuthenticatedEvent.AuthenticationReason reason) {
+        var uuid = platformHandle.getUUIDForPlayer(player);
+        // Keeps what the step before changed: the password of a new account, an upgraded hash.
+        plugin.getDatabaseProvider().updateUser(user);
+        boolean first;
+        synchronized (stateLock) {
+            if (plugin.getPlayerForUUID(uuid) != player || !unAuthorized.containsKey(uuid)) return;
+            unAuthorized.put(uuid, true);
+            first = awaitingEmail.put(uuid, reason) == null;
+        }
+        if (first) {
+            // A new time limit for the email step; logging in again does not extend it.
+            plugin.cancelTasksForPlayer(uuid);
+            scheduleTimeLimit(uuid, player);
+        }
+        var audience = platformHandle.getAudienceForPlayer(player);
+        var dialogs = plugin.getAuthDialogs();
+        boolean dialogShown = dialogs != null && dialogs.showEmail(player, null);
+        if (audience != null) sendInfoMessage(state(uuid, true), audience, !dialogShown);
+    }
+
+    /** What the player is asked for: "login", "register" or "email". */
+    private String state(UUID uuid, boolean registered) {
+        if (awaitingEmail.containsKey(uuid)) return "email";
+        if (awaitingDiscord.containsKey(uuid)) return "discord";
+        return registered ? "login" : "register";
+    }
+
+    private void hideBossBar(UUID uuid, Audience audience) {
+        var bar = bossBars.remove(uuid);
+        if (bar != null && audience != null) audience.hideBossBar(bar);
+    }
+
+    private void updateBossBar(UUID uuid, P player, Audience audience, String state) {
+        var deadline = deadlines.get(uuid);
+        var limit = plugin.getConfiguration().get(ConfigurationKeys.SECONDS_TO_AUTHORIZE);
+        if (deadline == null || limit <= 0) {
+            hideBossBar(uuid, audience);
+            return;
+        }
+        long left = Math.max(0, deadline - System.currentTimeMillis());
+        var name =
+                plugin.getMessages()
+                        .getMessage(
+                                "boss-bar." + state,
+                                "%seconds%",
+                                String.valueOf((left + 999) / 1000));
+        float progress = Math.min(1f, left / (limit * 1000f));
+        // Under the lock authorize() and onExit() use: a bar is never shown again after either.
+        synchronized (stateLock) {
+            if (!unAuthorized.containsKey(uuid) || plugin.getPlayerForUUID(uuid) != player) return;
+            var bar =
+                    bossBars.computeIfAbsent(
+                            uuid,
+                            u ->
+                                    BossBar.bossBar(
+                                            name,
+                                            progress,
+                                            BossBar.Color.YELLOW,
+                                            BossBar.Overlay.PROGRESS));
+            bar.name(name);
+            bar.progress(progress);
+            audience.showBossBar(bar);
+        }
     }
 
     /**
@@ -299,7 +536,7 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
         boolean dialogShown = dialogs != null && dialogs.show(player, user.isRegistered(), null);
         // The first chat line is always sent: the server cannot tell whether the client really
         // displayed the dialog. The title would only sit behind the dialog.
-        sendInfoMessage(user.isRegistered(), audience, !dialogShown);
+        sendInfoMessage(state(uuid, user.isRegistered()), audience, !dialogShown);
     }
 
     /**
@@ -315,14 +552,22 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
 
     /** Periodically broadcasts action bar prompts to all currently unauthorized players. */
     private void broadcastActionbars() {
-        if (!plugin.getConfiguration().get(ConfigurationKeys.USE_ACTION_BAR)) return;
+        boolean actionBar = plugin.getConfiguration().get(ConfigurationKeys.USE_ACTION_BAR);
+        boolean bossBar = plugin.getConfiguration().get(ConfigurationKeys.USE_BOSS_BAR);
+        if (!actionBar && !bossBar && bossBars.isEmpty()) return;
         unAuthorized.forEach((uuid, registered) -> {
-            if (dialogOpen(uuid)) return;
             var player = plugin.getPlayerForUUID(uuid);
             if (player == null) return;
             var audience = platformHandle.getAudienceForPlayer(player);
             if (audience == null) return;
-            sendActionBar(registered, audience);
+            boolean dialog = dialogOpen(uuid);
+            // Like the other reminders, nothing is shown behind a dialog.
+            if (bossBar && !dialog) {
+                updateBossBar(uuid, player, audience, state(uuid, registered));
+            } else {
+                hideBossBar(uuid, audience);
+            }
+            if (actionBar && !dialog) sendActionBar(state(uuid, registered), audience);
         });
     }
 
@@ -332,26 +577,30 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
      * @param registered whether the user is already registered
      * @param audience the player's audience
      */
-    private void sendActionBar(boolean registered, Audience audience) {
+    private void sendActionBar(String state, Audience audience) {
         if (audience != null && plugin.getConfiguration().get(ConfigurationKeys.USE_ACTION_BAR)) {
-            audience.sendActionBar(
-                    plugin.getMessages()
-                            .getMessage(registered ? "action-bar.login" : "action-bar.register"));
+            audience.sendActionBar(plugin.getMessages().getMessage("action-bar." + state));
         }
     }
 
     /**
      * Sends the prompt message and title/subtitle to the unauthorized player.
      *
-     * @param registered whether the user is registered
+     * @param state what the player is asked for, see {@link #state}
      * @param audience the player's audience
      * @param title whether the title and subtitle are shown too
      */
-    private void sendInfoMessage(boolean registered, Audience audience, boolean title) {
+    private void sendInfoMessage(String state, Audience audience, boolean title) {
         if (audience == null) return;
+        boolean extra = state.equals("email") || state.equals("discord");
         audience.sendMessage(
-                plugin.getMessages().getMessage(registered ? "prompt.login" : "prompt.register"));
-        if (!title || !plugin.getConfiguration().get(ConfigurationKeys.USE_TITLES)) return;
+                plugin.getMessages()
+                        .getMessage(extra ? "prompt." + state + "-required" : "prompt." + state));
+        // There is no title for the email and Discord steps.
+        if (extra || !title || !plugin.getConfiguration().get(ConfigurationKeys.USE_TITLES)) {
+            return;
+        }
+        boolean registered = state.equals("login");
         var toRefresh =
                 plugin.getConfiguration()
                         .get(ConfigurationKeys.MILLISECONDS_TO_REFRESH_NOTIFICATION);
@@ -397,7 +646,7 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
             if (player == null) return;
             var audience = platformHandle.getAudienceForPlayer(player);
             if (audience == null) return;
-            sendInfoMessage(registered, audience, true);
+            sendInfoMessage(state(uuid, registered), audience, true);
         });
     }
 
@@ -423,6 +672,7 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
     public CompletableFuture<Boolean> beginTwoFactorAuth(User user, P player, TOTPData data) {
         var uuid = platformHandle.getUUIDForPlayer(player);
         awaiting2FA.put(uuid, data.secret());
+        plugin.signalAuthContext(player);
 
         var limbo = plugin.getServerHandler().chooseLimboServer(user, player);
 

@@ -19,7 +19,9 @@ class PacketEventsImageProjectorTest {
 
     @Test
     void supportsReleaseClientsFrom113() {
-        assertTrue(PacketEventsImageProjector.supports(ClientVersion.V_1_13));
+        assertTrue(PacketEventsImageProjector.supports(ClientVersion.V_1_14));
+        assertFalse(PacketEventsImageProjector.supports(ClientVersion.V_1_13));
+        assertFalse(PacketEventsImageProjector.supports(ClientVersion.V_1_13_2));
         assertTrue(PacketEventsImageProjector.supports(ClientVersion.V_1_21_5));
         assertTrue(PacketEventsImageProjector.supports(ClientVersion.V_26_3));
 

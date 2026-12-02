@@ -163,10 +163,15 @@ public class FastLoginSQLMigrateReadProvider extends SQLMigrateReadProvider {
                         try (var ps2 =
                                 connection2.prepareStatement(
                                         "UPDATE librepremium_data SET premium_uuid=? WHERE"
-                                                + " last_nickname=?")) {
+                                                + " LOWER(last_nickname)=LOWER(?)")) {
                             ps2.setString(1, premiumUUID.toString());
                             ps2.setString(2, finalName);
-                            ps2.executeUpdate();
+                            if (ps2.executeUpdate() == 0) {
+                                logger.warn(
+                                        "Premium player %s has no LibreLogin account to mark;"
+                                                        .formatted(finalName)
+                                                + " it stays cracked.");
+                            }
                         }
                     });
                 } catch (RuntimeException e) {

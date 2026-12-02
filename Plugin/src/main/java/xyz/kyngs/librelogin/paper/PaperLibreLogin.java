@@ -99,6 +99,11 @@ public class PaperLibreLogin extends AuthenticLibreLogin<Player, World> {
     }
 
     @Override
+    public boolean hasPermission(Player player, String permission) {
+        return player.hasPermission(permission);
+    }
+
+    @Override
     protected PaperPlatformHandle providePlatformHandle() {
         return new PaperPlatformHandle(this);
     }
@@ -167,6 +172,23 @@ public class PaperLibreLogin extends AuthenticLibreLogin<Player, World> {
     @Override
     protected void enable() {
         logger = provideLogger();
+
+        // Premium login on Paper uses PacketEvents implementation classes, not its API.
+        try {
+            if (io.github.retrooper.packetevents.util.SpigotReflectionUtil.CHANNEL_CLASS == null
+                    || io.github.retrooper.packetevents.util.SpigotReflectionUtil
+                                    .NETWORK_MANAGER_CLASS
+                            == null) {
+                throw new IllegalStateException("network classes not resolved");
+            }
+        } catch (Throwable t) {
+            getLogger()
+                    .warn(
+                            "This PacketEvents version does not expose what premium auto-login on"
+                                    + " Paper needs ("
+                                    + t
+                                    + "); premium players may have to log in with a password.");
+        }
 
         if (Bukkit.getOnlineMode()) {
             getLogger()

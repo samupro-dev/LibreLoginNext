@@ -6,14 +6,10 @@
 
 package xyz.kyngs.librelogin.paper.protocol;
 
-import com.google.common.io.Resources;
 import com.google.common.primitives.Longs;
-import java.io.IOException;
 import java.math.BigInteger;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
-import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
@@ -22,19 +18,13 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.SignatureException;
-import java.security.spec.InvalidKeySpecException;
-import java.security.spec.X509EncodedKeySpec;
-import java.time.Instant;
-import java.util.Base64;
 import java.util.Random;
-import java.util.UUID;
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import xyz.kyngs.librelogin.paper.PaperBootstrap;
 
 /**
  * Cryptographic utility providing RSA key generation, AES secret decryption, Mojang session hash
@@ -46,20 +36,9 @@ public final class EncryptionUtil {
     public static final String KEY_PAIR_ALGORITHM = "RSA";
 
     private static final int RSA_LENGTH = 1_024;
-    private static final PublicKey MOJANG_SESSION_KEY;
     private static final int LINE_LENGTH = 76;
-    private static final Base64.Encoder KEY_ENCODER =
-            Base64.getMimeEncoder(LINE_LENGTH, "\n".getBytes(StandardCharsets.UTF_8));
     private static final int MILLISECOND_SIZE = 8;
     private static final int UUID_SIZE = 2 * MILLISECOND_SIZE;
-
-    static {
-        try {
-            MOJANG_SESSION_KEY = loadMojangSessionKey();
-        } catch (IOException | NoSuchAlgorithmException | InvalidKeySpecException ex) {
-            throw new RuntimeException("Failed to load Mojang session key", ex);
-        }
-    }
 
     private EncryptionUtil() {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
@@ -129,50 +108,6 @@ public final class EncryptionUtil {
     }
 
     /**
-     * Validates a client public key against the Mojang Yggdrasil session authority.
-     *
-     * @param clientKey the client public key data
-     * @param verifyTimestamp the instant to check expiration against
-     * @param premiumId the UUID of the premium account
-     * @return {@code true} if signature is verified and not expired; {@code false} otherwise
-     * @throws NoSuchAlgorithmException if the verification algorithm is missing
-     * @throws InvalidKeyException if the signing key is invalid
-     * @throws SignatureException if signature verification processing fails
-     */
-    public static boolean verifyClientKey(
-            ClientPublicKey clientKey, Instant verifyTimestamp, UUID premiumId)
-            throws NoSuchAlgorithmException, InvalidKeyException, SignatureException {
-        if (clientKey.expired(verifyTimestamp)) {
-            return false;
-        }
-
-        Signature verifier = Signature.getInstance("SHA1withRSA");
-        verifier.initVerify(MOJANG_SESSION_KEY);
-        verifier.update(toSignable(clientKey, premiumId));
-        return verifier.verify(clientKey.signature());
-    }
-
-    private static byte[] toSignable(ClientPublicKey clientPublicKey, UUID ownerPremiumId) {
-        if (ownerPremiumId == null) {
-            long expiry = clientPublicKey.expire().toEpochMilli();
-            String encoded = KEY_ENCODER.encodeToString(clientPublicKey.key().getEncoded());
-            return (expiry
-                            + "-----BEGIN RSA PUBLIC KEY-----\n"
-                            + encoded
-                            + "\n-----END RSA PUBLIC KEY-----\n")
-                    .getBytes(StandardCharsets.US_ASCII);
-        }
-
-        byte[] keyData = clientPublicKey.key().getEncoded();
-        return ByteBuffer.allocate(keyData.length + UUID_SIZE + MILLISECOND_SIZE)
-                .putLong(ownerPremiumId.getMostSignificantBits())
-                .putLong(ownerPremiumId.getLeastSignificantBits())
-                .putLong(clientPublicKey.expire().toEpochMilli())
-                .put(keyData)
-                .array();
-    }
-
-    /**
      * Verifies that the decrypted client nonce matches the expected verification token.
      *
      * @param expected the expected token bytes
@@ -216,16 +151,6 @@ public final class EncryptionUtil {
         verifier.update(nonce);
         verifier.update(Longs.toByteArray(signatureSalt));
         return verifier.verify(signature);
-    }
-
-    private static PublicKey loadMojangSessionKey()
-            throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
-        var keyUrl =
-                PaperBootstrap.class.getClassLoader().getResource("yggdrasil_session_pubkey.der");
-        var keyData = Resources.toByteArray(keyUrl);
-        var keySpec = new X509EncodedKeySpec(keyData);
-
-        return KeyFactory.getInstance("RSA").generatePublic(keySpec);
     }
 
     private static byte[] decrypt(PrivateKey key, byte[] data)

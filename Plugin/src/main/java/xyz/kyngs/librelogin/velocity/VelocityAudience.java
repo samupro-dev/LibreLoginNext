@@ -6,10 +6,14 @@
 
 package xyz.kyngs.librelogin.velocity;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.jetbrains.annotations.NotNull;
 import xyz.kyngs.librelogin.common.util.ComponentBridge;
 import xyz.kyngs.librelogin.common.util.PlatformAudience;
+import xyz.kyngs.librelogin.lib.adventure.bossbar.BossBar;
 import xyz.kyngs.librelogin.lib.adventure.text.Component;
 import xyz.kyngs.librelogin.lib.adventure.title.Title;
 
@@ -18,6 +22,10 @@ import xyz.kyngs.librelogin.lib.adventure.title.Title;
  * console. Conversion goes through JSON, so it works with any native Adventure major version.
  */
 public final class VelocityAudience implements PlatformAudience {
+
+    // The native boss bar shown for each relocated one; weak, so bars nobody holds go away.
+    private static final Map<BossBar, net.kyori.adventure.bossbar.BossBar> BOSS_BARS =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private final net.kyori.adventure.audience.Audience target;
 
@@ -95,5 +103,29 @@ public final class VelocityAudience implements PlatformAudience {
     @Override
     public void resetTitle() {
         target.resetTitle();
+    }
+
+    @Override
+    public void showBossBar(@NotNull BossBar bar) {
+        var name = toNative(bar.name());
+        var color = net.kyori.adventure.bossbar.BossBar.Color.valueOf(bar.color().name());
+        var overlay = net.kyori.adventure.bossbar.BossBar.Overlay.valueOf(bar.overlay().name());
+        var shown =
+                BOSS_BARS.computeIfAbsent(
+                        bar,
+                        b ->
+                                net.kyori.adventure.bossbar.BossBar.bossBar(
+                                        name, bar.progress(), color, overlay));
+        shown.name(name);
+        shown.progress(bar.progress());
+        shown.color(color);
+        shown.overlay(overlay);
+        target.showBossBar(shown);
+    }
+
+    @Override
+    public void hideBossBar(@NotNull BossBar bar) {
+        var shown = BOSS_BARS.remove(bar);
+        if (shown != null) target.hideBossBar(shown);
     }
 }

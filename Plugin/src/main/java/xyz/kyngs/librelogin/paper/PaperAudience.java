@@ -10,6 +10,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import xyz.kyngs.librelogin.common.util.PlatformAudience;
+import xyz.kyngs.librelogin.lib.adventure.bossbar.BossBar;
 import xyz.kyngs.librelogin.lib.adventure.text.Component;
 import xyz.kyngs.librelogin.lib.adventure.title.Title;
 
@@ -65,6 +66,20 @@ public final class PaperAudience implements PlatformAudience {
     public void resetTitle() {
         if (target instanceof Player player) {
             player.resetTitle();
+        }
+    }
+
+    @Override
+    public void showBossBar(@NotNull BossBar bar) {
+        if (target instanceof Player player) {
+            PaperAdventure.showBossBar(player, bar);
+        }
+    }
+
+    @Override
+    public void hideBossBar(@NotNull BossBar bar) {
+        if (target instanceof Player player) {
+            PaperAdventure.hideBossBar(player, bar);
         }
     }
 }

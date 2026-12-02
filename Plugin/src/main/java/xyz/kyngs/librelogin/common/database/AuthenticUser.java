@@ -32,6 +32,10 @@ public class AuthenticUser implements User {
     private volatile Timestamp lastAuthentication;
     private volatile String lastServer;
     private volatile String email;
+    private volatile String recoveryCodes;
+    private volatile String discordId;
+    // Bit 1: Discord login approval, bit 2: Discord login alerts.
+    private volatile int discordFlags;
 
     /**
      * Constructs a new {@link AuthenticUser} with all required and optional attributes.
@@ -176,6 +180,64 @@ public class AuthenticUser implements User {
     @Override
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    @Override
+    public String getRecoveryCodes() {
+        return recoveryCodes;
+    }
+
+    @Override
+    public void setRecoveryCodes(String recoveryCodes) {
+        this.recoveryCodes = recoveryCodes;
+    }
+
+    @Override
+    public String getDiscordId() {
+        return discordId;
+    }
+
+    @Override
+    public void setDiscordId(String discordId) {
+        this.discordId = discordId;
+    }
+
+    @Override
+    public boolean isDiscordTwoFactorEnabled() {
+        return (discordFlags & 1) != 0;
+    }
+
+    @Override
+    public void setDiscordTwoFactorEnabled(boolean enabled) {
+        discordFlags = enabled ? discordFlags | 1 : discordFlags & ~1;
+    }
+
+    @Override
+    public boolean isDiscordLoginAlertsEnabled() {
+        return (discordFlags & 2) != 0;
+    }
+
+    @Override
+    public void setDiscordLoginAlertsEnabled(boolean enabled) {
+        discordFlags = enabled ? discordFlags | 2 : discordFlags & ~2;
+    }
+
+    /**
+     * Gets the stored Discord flags (bit 1: login approval, bit 2: login alerts).
+     *
+     * @return the flags
+     */
+    public int getDiscordFlags() {
+        return discordFlags;
+    }
+
+    /**
+     * Sets the stored Discord flags.
+     *
+     * @param discordFlags the flags (bit 1: login approval, bit 2: login alerts)
+     */
+    public void setDiscordFlags(int discordFlags) {
+        this.discordFlags = discordFlags;
     }
 
     @Override

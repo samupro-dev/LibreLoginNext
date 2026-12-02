@@ -342,6 +342,12 @@ public class VelocityListeners
      */
     @Subscribe(priority = Short.MAX_VALUE / 2)
     public EventTask onKick(KickedFromServerEvent event) {
+        // Players who are not logged in are handled by Blockers.onServerKick (no lobby redirect).
+        var authorization = plugin.getAuthorizationProvider();
+        if (!authorization.isAuthorized(event.getPlayer())
+                || authorization.isAwaiting2FA(event.getPlayer())) {
+            return null;
+        }
         var reason =
                 event.getServerKickReason()
                         .map(VelocityAudience::fromNative)

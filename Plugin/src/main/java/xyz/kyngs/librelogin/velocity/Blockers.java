@@ -109,7 +109,9 @@ public class Blockers {
                 return true;
             }
         }
-        return false;
+        // /auth checks the player's state itself (link, reset before login).
+        return strippedCommand.equals("auth")
+                && configuration.get(ConfigurationKeys.DISCORD_ENABLED);
     }
 
     /**

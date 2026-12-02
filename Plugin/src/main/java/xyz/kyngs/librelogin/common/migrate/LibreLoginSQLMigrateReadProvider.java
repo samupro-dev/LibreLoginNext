@@ -125,7 +125,7 @@ public class LibreLoginSQLMigrateReadProvider extends SQLMigrateReadProvider {
                         var lastServer = getOptionalString(rs, "last_server");
                         var email = getOptionalString(rs, "email");
 
-                        users.add(
+                        var migrated =
                                 new AuthenticUser(
                                         uuid,
                                         premiumUuid,
@@ -137,7 +137,15 @@ public class LibreLoginSQLMigrateReadProvider extends SQLMigrateReadProvider {
                                         lastIp,
                                         lastAuth,
                                         lastServer,
-                                        email));
+                                        email);
+                        // Columns of 0.26.5+ (absent in older sources, which read as null).
+                        migrated.setRecoveryCodes(getOptionalString(rs, "recovery_codes"));
+                        migrated.setDiscordId(getOptionalString(rs, "discord_id"));
+                        var flags = getOptionalString(rs, "discord_flags");
+                        if (flags != null && !flags.isBlank()) {
+                            migrated.setDiscordFlags(Integer.parseInt(flags.trim()));
+                        }
+                        users.add(migrated);
 
                     } catch (Exception e) {
                         if (nickname == null || nickname.isEmpty() || uuid == null) {

@@ -157,7 +157,8 @@ public class RedisPresenceProvider {
      */
     public void heartbeat(@NotNull Collection<UUID> localPlayerUuids) {
         if (localPlayerUuids.isEmpty()) {
-            async.expire(nodePlayersKey, keyTtlSeconds * 2L);
+            // Nobody is online here: entries left by failed removals go too.
+            async.del(nodePlayersKey);
             return;
         }
 
@@ -177,6 +178,19 @@ public class RedisPresenceProvider {
                 futures.add(async.sadd(nodePlayersKey, strUuid).toCompletableFuture());
             }
             futures.add(async.expire(nodePlayersKey, keyTtlSeconds * 2L).toCompletableFuture());
+            // Drops players a failed unregister left in this node's set.
+            var online = new java.util.HashSet<String>();
+            for (UUID uuid : localPlayerUuids) online.add(uuid.toString());
+            futures.add(
+                    async.smembers(nodePlayersKey)
+                            .thenAccept(members -> {
+                                var stale =
+                                        members.stream()
+                                                .filter(member -> !online.contains(member))
+                                                .toArray(String[]::new);
+                                if (stale.length > 0) async.srem(nodePlayersKey, stale);
+                            })
+                            .toCompletableFuture());
 
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
                     .exceptionally(t -> {

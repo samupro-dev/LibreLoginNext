@@ -54,6 +54,24 @@ public interface AuthDialogs<P> {
     boolean showUnregister(P player);
 
     /**
+     * Shows the dialog asking for the email address required before playing (mail.require-email).
+     *
+     * @param player the player
+     * @param notice a message to show above the form, or {@code null}
+     * @return true if the dialog was sent
+     */
+    boolean showEmail(P player, @Nullable TextComponent notice);
+
+    /**
+     * Shows the dialog asking to link Discord before playing (discord.require-link).
+     *
+     * @param player the player
+     * @param code the code to type with /link on Discord
+     * @return true if the dialog was sent
+     */
+    boolean showDiscordLink(P player, String code);
+
+    /**
      * Closes the dialog of a player who was shown one.
      *
      * @param player the player

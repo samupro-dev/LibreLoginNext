@@ -37,6 +37,8 @@ class LogFilterTest {
                 "Steve issued server command: /changepass old new",
                 "Steve issued server command: /premium hunter2",
                 "Steve issued server command: /2fa disable hunter2",
+                "Steve issued server command: /2fa codes hunter2",
+                "Steve issued server command: /login hunter2 ABCDE-23456",
                 "Steve issued server command: /totp confirm 123456",
                 "Steve issued server command: /email set a@b.c hunter2",
                 "Steve issued server command: /librelogin:login hunter2",

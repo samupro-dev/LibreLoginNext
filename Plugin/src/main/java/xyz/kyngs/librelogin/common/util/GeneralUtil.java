@@ -18,7 +18,9 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -193,6 +195,47 @@ public final class GeneralUtil {
 
     private static final Pattern EMAIL =
             Pattern.compile("^[^@\\s]{1,64}@[^@\\s.]+(\\.[^@\\s.]+)+$");
+
+    private static final Pattern DOMAIN =
+            Pattern.compile(
+                    "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*");
+
+    /**
+     * Normalizes a blocked-domain entry: lower case, without a leading {@code @} or {@code *.}.
+     *
+     * @param entry the entry
+     * @return the domain, or {@code null} if the entry is not a domain name
+     */
+    public static @Nullable String normalizeDomain(@Nullable String entry) {
+        if (entry == null) return null;
+        var domain = entry.trim().toLowerCase(Locale.ROOT);
+        if (domain.startsWith("@")) {
+            domain = domain.substring(1);
+        } else if (domain.startsWith("*.")) {
+            domain = domain.substring(2);
+        }
+        if (domain.endsWith(".")) domain = domain.substring(0, domain.length() - 1);
+        return domain.length() <= 253 && DOMAIN.matcher(domain).matches() ? domain : null;
+    }
+
+    /**
+     * Checks whether an address uses a blocked domain or one of its subdomains.
+     *
+     * @param email the address
+     * @param blockedDomains domains normalized with {@link #normalizeDomain}
+     * @return {@code true} if the domain is blocked
+     */
+    public static boolean isBlockedEmailDomain(@Nullable String email, Set<String> blockedDomains) {
+        if (email == null || blockedDomains.isEmpty()) return false;
+        var domain = email.substring(email.lastIndexOf('@') + 1).trim().toLowerCase(Locale.ROOT);
+        while (!domain.isEmpty()) {
+            if (blockedDomains.contains(domain)) return true;
+            var dot = domain.indexOf('.');
+            if (dot < 0) return false;
+            domain = domain.substring(dot + 1);
+        }
+        return false;
+    }
 
     /**
      * Performs a basic syntax check of an email address (local@domain.tld, at most 254 chars).

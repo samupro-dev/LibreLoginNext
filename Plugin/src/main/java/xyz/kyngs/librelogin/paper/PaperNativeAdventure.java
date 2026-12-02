@@ -6,11 +6,13 @@
 
 package xyz.kyngs.librelogin.paper;
 
+import java.util.Map;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import xyz.kyngs.librelogin.common.util.ComponentBridge;
+import xyz.kyngs.librelogin.lib.adventure.bossbar.BossBar;
 import xyz.kyngs.librelogin.lib.adventure.text.Component;
 import xyz.kyngs.librelogin.lib.adventure.title.Title;
 
@@ -52,6 +54,28 @@ final class PaperNativeAdventure {
 
     static void clearTitle(Player player) {
         player.clearTitle();
+    }
+
+    static void showBossBar(Player player, BossBar bar, Map<BossBar, Object> bars) {
+        var name = toNative(bar.name());
+        var color = net.kyori.adventure.bossbar.BossBar.Color.valueOf(bar.color().name());
+        var overlay = net.kyori.adventure.bossbar.BossBar.Overlay.valueOf(bar.overlay().name());
+        var shown =
+                (net.kyori.adventure.bossbar.BossBar)
+                        bars.computeIfAbsent(
+                                bar,
+                                b ->
+                                        net.kyori.adventure.bossbar.BossBar.bossBar(
+                                                name, bar.progress(), color, overlay));
+        shown.name(name);
+        shown.progress(bar.progress());
+        shown.color(color);
+        shown.overlay(overlay);
+        player.showBossBar(shown);
+    }
+
+    static void hideBossBar(Player player, Object bar) {
+        player.hideBossBar((net.kyori.adventure.bossbar.BossBar) bar);
     }
 
     static void kick(Player player, Component reason) {

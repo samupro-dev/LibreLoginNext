@@ -20,20 +20,25 @@ import org.jetbrains.annotations.Nullable;
  * @param passwordRepeat the repeated password, or {@code null} if missing or invalid
  * @param code the 2FA code, or {@code null} if missing, blank or invalid
  * @param oldPassword the current password (change password dialog), or {@code null}
- * @param token the code received by email (password reset dialog), or {@code null}
+ * @param token the code received by email (password reset and email verification dialogs), or
+ *     {@code null}
+ * @param email the email address (required email dialog), or {@code null}
  */
 public record DialogPayload(
         @Nullable String password,
         @Nullable String passwordRepeat,
         @Nullable String code,
         @Nullable String oldPassword,
-        @Nullable String token) {
+        @Nullable String token,
+        @Nullable String email) {
 
     static final String PASSWORD = "password";
     static final String PASSWORD_REPEAT = "password_repeat";
     static final String CODE = "code";
     static final String OLD_PASSWORD = "old_password";
     static final String TOKEN = "token";
+    static final String EMAIL = "email";
+    static final int MAX_EMAIL_LENGTH = 254;
     static final int MAX_TOKEN_LENGTH = 64;
     static final int MAX_PASSWORD_LENGTH = 256;
     static final int MAX_CODE_LENGTH = 16;
@@ -46,7 +51,7 @@ public record DialogPayload(
      */
     public static DialogPayload read(@Nullable NBT payload) {
         if (!(payload instanceof NBTCompound compound)) {
-            return new DialogPayload(null, null, null, null, null);
+            return new DialogPayload(null, null, null, null, null, null);
         }
         var code = string(compound, CODE, MAX_CODE_LENGTH);
         return new DialogPayload(
@@ -54,7 +59,8 @@ public record DialogPayload(
                 string(compound, PASSWORD_REPEAT, MAX_PASSWORD_LENGTH),
                 code == null || code.isBlank() ? null : code,
                 string(compound, OLD_PASSWORD, MAX_PASSWORD_LENGTH),
-                string(compound, TOKEN, MAX_TOKEN_LENGTH));
+                string(compound, TOKEN, MAX_TOKEN_LENGTH),
+                string(compound, EMAIL, MAX_EMAIL_LENGTH));
     }
 
     private static @Nullable String string(NBTCompound compound, String key, int maxLength) {

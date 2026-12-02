@@ -9,6 +9,7 @@ package xyz.kyngs.librelogin.common.command.commands.mail;
 import co.aikar.commands.annotation.CommandAlias;
 import co.aikar.commands.annotation.CommandCompletion;
 import co.aikar.commands.annotation.CommandPermission;
+import co.aikar.commands.annotation.Optional;
 import co.aikar.commands.annotation.Single;
 import co.aikar.commands.annotation.Subcommand;
 import co.aikar.commands.annotation.Syntax;
@@ -23,7 +24,8 @@ import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.authorization.AuthenticAuthorizationProvider;
 import xyz.kyngs.librelogin.common.command.Command;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
-import xyz.kyngs.librelogin.common.event.events.AuthenticPasswordChangeEvent;
+import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
+import xyz.kyngs.librelogin.common.database.AuthenticDatabaseProvider;
 import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.common.mail.AuthenticEMailHandler;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
@@ -60,40 +62,50 @@ public class EMailCommand<P> extends Command<P> {
      *
      * @param sender the message audience and command sender
      * @param mail the email address
-     * @param password the player's current password
+     * @param password the player's current password; not asked while a required email address is
+     *     awaited, the account was just proven
      * @return a completion stage representing execution
      */
     @Subcommand("set")
     @Syntax("{@@syntax.email-set}")
     @CommandCompletion("%autocomplete.email-set")
     public CompletionStage<Void> onSetMail(
-            Audience sender, @Single String mail, @Single String password) {
+            Audience sender, @Single String rawMail, @Single @Optional String password) {
+        // Dialog input may carry spaces around the address.
+        var mail = rawMail == null ? null : rawMail.trim();
         return runAsync(() -> {
             var player = getPlayer(sender);
-            checkAuthorized(player);
+            boolean awaiting = getAuthorizationProvider().isAwaitingEmail(player);
+            if (!awaiting) checkAuthorized(player);
             if (mailHandler == null) {
                 throw new InvalidCommandArgument(getMessage("error.mail-disabled"));
             }
             var user = getUser(player);
 
-            var hashed = user.getHashedPassword();
-            if (hashed == null) {
-                throw new InvalidCommandArgument(getMessage("error.no-password"));
-            }
-            var crypto = getCrypto(hashed);
+            if (!awaiting) {
+                if (password == null) {
+                    throw new co.aikar.commands.InvalidCommandArgument(true);
+                }
+                var hashed = user.getHashedPassword();
+                if (hashed == null) {
+                    throw new InvalidCommandArgument(getMessage("error.no-password"));
+                }
+                var crypto = getCrypto(hashed);
 
-            if (!crypto.matches(password, hashed)) {
-                plugin.getEventProvider()
-                        .unsafeFire(
-                                plugin.getEventTypes().wrongPassword,
-                                new AuthenticWrongPasswordEvent<>(
-                                        user, player, plugin, AuthenticationSource.SET_EMAIL));
-                throw new InvalidCommandArgument(getMessage("error.password-wrong"));
+                if (!crypto.matches(password, hashed)) {
+                    plugin.getEventProvider()
+                            .unsafeFire(
+                                    plugin.getEventTypes().wrongPassword,
+                                    new AuthenticWrongPasswordEvent<>(
+                                            user, player, plugin, AuthenticationSource.SET_EMAIL));
+                    throw new InvalidCommandArgument(getMessage("error.password-wrong"));
+                }
             }
 
             if (!GeneralUtil.isValidEmail(mail)) {
                 throw new InvalidCommandArgument(getMessage("error.invalid-email"));
             }
+            checkEmailAvailable(mail, user.getUuid());
 
             // Per account and per destination, so the server's SMTP cannot be used to
             // flood one address from many accounts.
@@ -115,7 +127,7 @@ public class EMailCommand<P> extends Command<P> {
                                 new AuthenticAuthorizationProvider.EmailVerifyData(
                                         mail, token, user.getUuid()));
             } catch (Exception e) {
-                getLogger().debug("Cannot send verification mail to " + mail + " for " + player, e);
+                getLogger().debug("Cannot send the verification mail for " + player, e);
                 throw new InvalidCommandArgument(getMessage("error.mail-not-sent"));
             }
 
@@ -136,7 +148,8 @@ public class EMailCommand<P> extends Command<P> {
     public CompletionStage<Void> onVerifyMail(Audience sender, @Single String token) {
         return runAsync(() -> {
             var player = getPlayer(sender);
-            checkAuthorized(player);
+            boolean awaiting = getAuthorizationProvider().isAwaitingEmail(player);
+            if (!awaiting) checkAuthorized(player);
             var user = getUser(player);
 
             var cached =
@@ -151,13 +164,34 @@ public class EMailCommand<P> extends Command<P> {
                     token.getBytes(StandardCharsets.UTF_8))) {
                 throw new InvalidCommandArgument(getMessage("error.wrong-mail-verify"));
             }
+            // Another account may have taken the address while this code was pending.
+            checkEmailAvailable(cached.email(), user.getUuid());
             plugin.getAuthorizationProvider().getEmailConfirmCache().invalidate(user.getUuid());
 
             user.setEmail(cached.email());
+            // A reset code sent to the previous address must not stay valid.
+            forgetPendingReset(user);
             getDatabaseProvider().updateUser(user);
 
             sender.sendMessage(getMessage("info.mail-verified"));
+            if (awaiting) getAuthorizationProvider().completeEmail(user, player);
         });
+    }
+
+    /**
+     * Refuses an address with a blocked domain (mail.blocked-domains), or already used by
+     * mail.max-accounts-per-email other accounts.
+     */
+    private void checkEmailAvailable(String mail, UUID self) {
+        if (GeneralUtil.isBlockedEmailDomain(mail, plugin.getBlockedEmailDomains())) {
+            throw new InvalidCommandArgument(getMessage("error.email-domain-blocked"));
+        }
+        var max = plugin.getConfiguration().get(ConfigurationKeys.MAIL_MAX_ACCOUNTS_PER_EMAIL);
+        if (max < 0) return;
+        if (getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider
+                && provider.countByEmail(mail, self) >= max) {
+            throw new InvalidCommandArgument(getMessage("error.email-in-use"));
+        }
     }
 
     /**
@@ -170,7 +204,7 @@ public class EMailCommand<P> extends Command<P> {
     @Syntax("{@@syntax.email-reset}")
     @CommandCompletion("%autocomplete.email-reset")
     public CompletionStage<Void> onResetPassword(Audience audience) {
-        return runAsync(() -> {
+        return runAsyncThen(() -> {
             var player = getPlayer(audience);
             if (mailHandler == null) {
                 throw new InvalidCommandArgument(getMessage("error.mail-disabled"));
@@ -178,7 +212,15 @@ public class EMailCommand<P> extends Command<P> {
             var user = getUser(player);
 
             if (user.getEmail() == null) {
-                throw new InvalidCommandArgument(getMessage("error.no-email"));
+                // No email: the code can still go to a linked Discord account.
+                var discord = plugin.getDiscordManager();
+                if (discord == null || user.getDiscordId() == null) {
+                    throw new InvalidCommandArgument(getMessage("error.no-email"));
+                }
+                if (limiter.tryAndLimit(user.getUuid())) {
+                    throw new InvalidCommandArgument(getMessage("error.mail-throttle"));
+                }
+                return sendResetCodeOnDiscord(audience, user);
             }
 
             // Anyone can run this with another player's name on an offline-mode server, so the
@@ -204,18 +246,18 @@ public class EMailCommand<P> extends Command<P> {
                         user.getLastNickname(),
                         plugin.getPlatformHandle().getIP(player));
                 getAuthorizationProvider().getPasswordResetCache().put(user.getUuid(), token);
+                // Also on Discord when linked (best effort, the email already has the code).
+                var discord = plugin.getDiscordManager();
+                if (discord != null && user.getDiscordId() != null) {
+                    discord.sendResetCode(user, token);
+                }
             } catch (Exception e) {
-                getLogger()
-                        .debug(
-                                "Cannot send password reset mail to "
-                                        + user.getEmail()
-                                        + " for "
-                                        + player,
-                                e);
+                getLogger().debug("Cannot send the password reset mail for " + player, e);
                 throw new InvalidCommandArgument(getMessage("error.mail-not-sent"));
             }
 
             audience.sendMessage(getMessage("info.reset-password-mail-sent"));
+            return null;
         });
     }
 
@@ -240,33 +282,7 @@ public class EMailCommand<P> extends Command<P> {
             var player = getPlayer(audience);
             var user = getUser(player);
 
-            var cached =
-                    plugin.getAuthorizationProvider()
-                            .getPasswordResetCache()
-                            .getIfPresent(user.getUuid());
-            if (cached == null) {
-                throw new InvalidCommandArgument(getMessage("error.no-password-reset"));
-            }
-            if (!MessageDigest.isEqual(
-                    cached.getBytes(StandardCharsets.UTF_8),
-                    token.getBytes(StandardCharsets.UTF_8))) {
-                throw new InvalidCommandArgument(getMessage("error.wrong-password-reset"));
-            }
-            if (!password.equals(passwordRepeat)) {
-                throw new InvalidCommandArgument(getMessage("error.password-not-match"));
-            }
-
-            var old = user.getHashedPassword();
-            setPassword(audience, user, password, "info.resetting-password");
-
-            plugin.getAuthorizationProvider().getPasswordResetCache().invalidate(user.getUuid());
-            getDatabaseProvider().updateUser(user);
-            audience.sendMessage(getMessage("info.password-reset"));
-
-            plugin.getEventProvider()
-                    .unsafeFire(
-                            plugin.getEventTypes().passwordChange,
-                            new AuthenticPasswordChangeEvent<>(user, player, plugin, old));
+            confirmPasswordReset(audience, player, user, token, password, passwordRepeat);
         });
     }
 }

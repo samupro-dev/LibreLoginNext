@@ -662,6 +662,8 @@ public class MessageKeys {
                     Last Seen: %last_seen%
                     Joined: %joined%
                     2FA: %2fa%
+                    2FA recovery codes left: %recovery_codes%
+                    Discord: %discord%
                     EMail: %email%
                     IP: %ip%
                     Last Authenticated: %last_authenticated%\
@@ -702,6 +704,41 @@ public class MessageKeys {
                     "info.alts",
                     "Found %count% alternate accounts linked to this IP:",
                     "Alternate accounts list header.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> INFO_HISTORY =
+            new ConfigurationKey<>(
+                    "info.history",
+                    "<gold>Last logins of %name%:</gold>",
+                    "Login history header (/librelogin user history).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> INFO_HISTORY_ENTRY =
+            new ConfigurationKey<>(
+                    "info.history-entry",
+                    "<gray>-</gray> %date% <yellow>%reason%</yellow> <gray>IP: %ip%</gray>",
+                    "Login history line. %reason% is login, register, premium or session.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> INFO_HISTORY_EMPTY =
+            new ConfigurationKey<>(
+                    "info.history-empty",
+                    "No logins recorded for %name%.",
+                    "Login history without records.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> SYNTAX_USER_HISTORY =
+            new ConfigurationKey<>(
+                    "syntax.user-history",
+                    "<name>",
+                    "Command syntax parameter hint for /librelogin user history.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_USER_HISTORY =
+            new ConfigurationKey<>(
+                    "autocomplete.user-history",
+                    "@players",
+                    "Autocomplete placeholder hint for /librelogin user history.",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> INFO_ALTS_ENTRY =
@@ -985,6 +1022,13 @@ public class MessageKeys {
                     "Escalating per-account lockout after repeated wrong passwords.",
                     ConfigurateHelper::getString);
 
+    public static final ConfigurationKey<String> ERROR_EMAIL_DOMAIN_BLOCKED =
+            new ConfigurationKey<>(
+                    "error.email-domain-blocked",
+                    "This email provider is not allowed. Use another address.",
+                    "The address uses a domain listed in mail.blocked-domains.",
+                    ConfigurateHelper::getString);
+
     public static final ConfigurationKey<String> ERROR_INVALID_EMAIL =
             new ConfigurationKey<>(
                     "error.invalid-email",
@@ -1099,7 +1143,7 @@ public class MessageKeys {
     public static final ConfigurationKey<String> DIALOG_CODE_CODE =
             new ConfigurationKey<>(
                     "dialog.code.code",
-                    "2FA code",
+                    "2FA code or recovery code",
                     "Label of the code field in the 2FA code dialog.",
                     ConfigurateHelper::getString);
 
@@ -1281,6 +1325,648 @@ public class MessageKeys {
                     "Button that closes the change password and unregister dialogs.",
                     ConfigurateHelper::getString);
 
+    public static final ConfigurationKey<String> TOTP_RECOVERY_CODES_KICK =
+            new ConfigurationKey<>(
+                    "totp.recovery-codes-kick",
+                    "<yellow>Your 2FA recovery codes (each one replaces the 2FA code once, write"
+                            + " them down):</yellow><newline><white>%codes%</white>",
+                    "Appended to the disconnect message after enabling 2FA. %codes% is the list of"
+                            + " recovery codes.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> TOTP_RECOVERY_CODES =
+            new ConfigurationKey<>(
+                    "totp.recovery-codes",
+                    "<gold>Your new 2FA recovery codes (the old ones no longer"
+                        + " work):</gold><newline><click:copy_to_clipboard:'%codes-inline%'><hover:show_text:'<gray>Click"
+                        + " to copy'><white>%codes%</white></hover></click>",
+                    "Shown by /2fa codes. %codes% is the list of codes, %codes-inline% the same"
+                            + " codes on one line (copied when clicked, 1.15+ clients).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> TOTP_RECOVERY_CODE_USED =
+            new ConfigurationKey<>(
+                    "totp.recovery-code-used",
+                    "<yellow>Recovery code used. Codes left: %remaining%. Generate new ones with"
+                            + " /2fa codes.</yellow>",
+                    "Sent after logging in with a recovery code. %remaining% is how many are left.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> SYNTAX_2FA_CODES =
+            new ConfigurationKey<>(
+                    "syntax.2fa-codes",
+                    "<password>",
+                    "Command syntax parameter hint for /2fa codes.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_2FA_CODES =
+            new ConfigurationKey<>(
+                    "autocomplete.2fa-codes",
+                    "password",
+                    "Autocomplete placeholder hint for /2fa codes.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> BOSS_BAR_LOGIN =
+            new ConfigurationKey<>(
+                    "boss-bar.login",
+                    "<yellow>Log in to play</yellow> <gray>-</gray> <white>%seconds%s</white>",
+                    "Boss bar while waiting for /login (use-boss-bar). %seconds% is the time left.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> BOSS_BAR_REGISTER =
+            new ConfigurationKey<>(
+                    "boss-bar.register",
+                    "<yellow>Register to play</yellow> <gray>-</gray> <white>%seconds%s</white>",
+                    "Boss bar while waiting for /register (use-boss-bar). %seconds% is the time"
+                            + " left.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> BOSS_BAR_EMAIL =
+            new ConfigurationKey<>(
+                    "boss-bar.email",
+                    "<yellow>Verify your email to play</yellow> <gray>-</gray>"
+                            + " <white>%seconds%s</white>",
+                    "Boss bar while waiting for the email verification (mail.require-email)."
+                            + " %seconds% is the time left.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> PROMPT_EMAIL_REQUIRED =
+            new ConfigurationKey<>(
+                    "prompt.email-required",
+                    "This server requires an email address: &e/email set &b<address>&r, then"
+                            + " &e/email verify &b<code>&r from the email.",
+                    "Chat reminder for players who must verify an email address before playing"
+                            + " (mail.require-email).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> ACTION_BAR_EMAIL =
+            new ConfigurationKey<>(
+                    "action-bar.email",
+                    "&e/email set &b<address>",
+                    "Action bar reminder for the required email address.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> ERROR_EMAIL_IN_USE =
+            new ConfigurationKey<>(
+                    "error.email-in-use",
+                    "This email address is already used by another account.",
+                    "The email address reached mail.max-accounts-per-email.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_TITLE =
+            new ConfigurationKey<>(
+                    "dialog.email.title",
+                    "<gold>Email address",
+                    "Title of the dialog asking for the required email address.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_TEXT =
+            new ConfigurationKey<>(
+                    "dialog.email.text",
+                    "This server requires an email address. We will send you a code to verify it.",
+                    "Text of the email address dialog.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_EMAIL =
+            new ConfigurationKey<>(
+                    "dialog.email.email",
+                    "Email address",
+                    "Label of the address field in the email address dialog.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_BUTTON =
+            new ConfigurationKey<>(
+                    "dialog.email.button",
+                    "<green>Send code",
+                    "Email address dialog confirm button.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_CODE_TITLE =
+            new ConfigurationKey<>(
+                    "dialog.email-code.title",
+                    "<gold>Verify email",
+                    "Title of the dialog asking for the email verification code.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_CODE_TEXT =
+            new ConfigurationKey<>(
+                    "dialog.email-code.text",
+                    "Enter the code we sent to your email.",
+                    "Text of the email verification dialog.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_CODE_CODE =
+            new ConfigurationKey<>(
+                    "dialog.email-code.code",
+                    "Code from the email",
+                    "Label of the code field in the email verification dialog.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_CODE_BUTTON =
+            new ConfigurationKey<>(
+                    "dialog.email-code.button",
+                    "<green>Verify",
+                    "Email verification dialog confirm button.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_EMAIL_CODE_BACK_BUTTON =
+            new ConfigurationKey<>(
+                    "dialog.email-code.back-button",
+                    "Change address",
+                    "Email verification dialog button that goes back to the address dialog.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_COMMAND_LINK =
+            new ConfigurationKey<>(
+                    "discord.command-link",
+                    "Link your Minecraft account with the code from /auth link",
+                    "Discord: description of /link.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_COMMAND_LINK_CODE =
+            new ConfigurationKey<>(
+                    "discord.command-link-code",
+                    "The code shown in game",
+                    "Discord: description of the /link code option.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_COMMAND_UNLINK =
+            new ConfigurationKey<>(
+                    "discord.command-unlink",
+                    "Unlink your Minecraft account",
+                    "Discord: description of /unlink.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_LINKED =
+            new ConfigurationKey<>(
+                    "discord.reply-linked",
+                    "✅ Linked to **%name%**.",
+                    "Discord: answer to /link.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_INVALID_CODE =
+            new ConfigurationKey<>(
+                    "discord.reply-invalid-code",
+                    "❌ This code is not valid or has expired. Run /auth link in game to get a"
+                            + " new one.",
+                    "Discord: /link with a wrong code.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_ALREADY_LINKED =
+            new ConfigurationKey<>(
+                    "discord.reply-already-linked",
+                    "❌ Your Discord account is already linked to **%name%**. Use /unlink first.",
+                    "Discord: /link when already linked to another account.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_RATE_LIMITED =
+            new ConfigurationKey<>(
+                    "discord.reply-rate-limited",
+                    "\u23F3 Too many attempts: wait a few seconds and try again.",
+                    "Discord: /link used again within 5 seconds.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_NOT_LINKED =
+            new ConfigurationKey<>(
+                    "discord.reply-not-linked",
+                    "Your Discord account is not linked to any Minecraft account.",
+                    "Discord: /unlink without a link.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_UNLINKED =
+            new ConfigurationKey<>(
+                    "discord.reply-unlinked",
+                    "✅ Unlinked from **%name%**.",
+                    "Discord: answer to /unlink.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_ERROR =
+            new ConfigurationKey<>(
+                    "discord.reply-error",
+                    "Something went wrong, try again.",
+                    "Discord: unexpected error.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_EXPIRED =
+            new ConfigurationKey<>(
+                    "discord.reply-expired",
+                    "⌛ This request has expired.",
+                    "Discord: button of an old request.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_APPROVED =
+            new ConfigurationKey<>(
+                    "discord.reply-approved",
+                    "✅ Login approved.",
+                    "Discord: after Approve.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_DENIED =
+            new ConfigurationKey<>(
+                    "discord.reply-denied",
+                    "🚫 Login denied: the player was disconnected.",
+                    "Discord: after Deny.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_REPLY_NOT_ME =
+            new ConfigurationKey<>(
+                    "discord.reply-not-me",
+                    "🔒 The session was closed. Change your password as soon as possible.",
+                    "Discord: after Not me.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_APPROVAL_REQUEST =
+            new ConfigurationKey<>(
+                    "discord.approval-request",
+                    "🔐 Someone is logging in to **%name%** (%date%, address: %ip%). Is it you?",
+                    "Discord: login approval request. %ip% is shown only with ip-storage-mode"
+                            + " PLAIN.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_BUTTON_APPROVE =
+            new ConfigurationKey<>(
+                    "discord.button-approve",
+                    "Approve",
+                    "Discord: Approve button.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_BUTTON_DENY =
+            new ConfigurationKey<>(
+                    "discord.button-deny",
+                    "Deny",
+                    "Discord: Deny button.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_BUTTON_NOT_ME =
+            new ConfigurationKey<>(
+                    "discord.button-not-me",
+                    "Not me",
+                    "Discord: Not me button of login alerts.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_LOGIN_ALERT =
+            new ConfigurationKey<>(
+                    "discord.login-alert",
+                    "🔔 **%name%** logged in (%date%, address: %ip%). If it was not you, press the"
+                            + " button.",
+                    "Discord: login alert.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_IP_HIDDEN =
+            new ConfigurationKey<>(
+                    "discord.ip-hidden",
+                    "hidden",
+                    "Discord: shown instead of the address when addresses are stored hashed.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_RESET_CODE =
+            new ConfigurationKey<>(
+                    "discord.reset-code",
+                    "🔑 Password reset code for **%name%**: `%code%`\n"
+                        + "Use it in the password reset window, or in game with `/auth reset"
+                        + " confirm %code% <new password> <new password>`. Valid for 10 minutes.",
+                    "Discord: password reset code.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_WEBHOOK_DENIED =
+            new ConfigurationKey<>(
+                    "discord.webhook-denied",
+                    "🚫 A login to **%name%** was denied from Discord.",
+                    "Staff webhook: login denied.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_WEBHOOK_NOT_ME =
+            new ConfigurationKey<>(
+                    "discord.webhook-not-me",
+                    "⚠️ **%name%** reported a login that was not theirs; the session was closed.",
+                    "Staff webhook: Not me pressed.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_WEBHOOK_REGISTERED =
+            new ConfigurationKey<>(
+                    "discord.webhook-registered",
+                    "🆕 New account: **%name%**",
+                    "Staff webhook: new registration (discord.staff-webhook-registrations).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_WEBHOOK_LOCKOUT =
+            new ConfigurationKey<>(
+                    "discord.webhook-lockout",
+                    "🔒 **%name%** was locked out after too many failed attempts.",
+                    "Staff webhook: lockout.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_LINKED =
+            new ConfigurationKey<>(
+                    "discord.linked",
+                    "<green>Your Discord account is now linked.</green>",
+                    "Sent in game when /link succeeds.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_LINK_CODE =
+            new ConfigurationKey<>(
+                    "discord.link-code",
+                    "<gold>Your Discord link code:</gold>"
+                        + " <click:copy_to_clipboard:'%code%'><hover:show_text:'<gray>Click to"
+                        + " copy'><yellow><bold>%code%</bold></yellow></hover></click><newline><gray>On"
+                        + " Discord, type <white>/link %code%</white> in our server or in a direct"
+                        + " message to the bot. Valid for 10 minutes.</gray>",
+                    "The code for /link on Discord. %code% is the code.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_STATUS =
+            new ConfigurationKey<>(
+                    "discord.status",
+                    "<gold>Discord:</gold> <yellow>%status%</yellow><newline><gray>Login"
+                            + " approval:</gray> %2fa% <gray>Login alerts:</gray> %alerts%",
+                    "/auth status.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_STATUS_LINKED =
+            new ConfigurationKey<>(
+                    "discord.status-linked",
+                    "linked",
+                    "/auth status: linked.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_STATUS_NOT_LINKED =
+            new ConfigurationKey<>(
+                    "discord.status-not-linked",
+                    "not linked (use /auth link)",
+                    "/auth status: not linked.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_UNLINKED =
+            new ConfigurationKey<>(
+                    "discord.unlinked",
+                    "<green>Your Discord account was unlinked.</green>",
+                    "After /auth unlink.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_NOT_LINKED =
+            new ConfigurationKey<>(
+                    "discord.not-linked",
+                    "No Discord account is linked. Use /auth link.",
+                    "Error: no Discord account linked.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_ALREADY_LINKED =
+            new ConfigurationKey<>(
+                    "discord.already-linked",
+                    "A Discord account is already linked. Use /auth unlink <password> first.",
+                    "Error: already linked.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_2FA_ENABLED =
+            new ConfigurationKey<>(
+                    "discord.2fa-enabled",
+                    "<green>Logins now need your approval on Discord.</green>",
+                    "After /auth 2fa on.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_2FA_DISABLED =
+            new ConfigurationKey<>(
+                    "discord.2fa-disabled",
+                    "<yellow>Logins no longer need your approval on Discord.</yellow>",
+                    "After /auth 2fa off.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_ALERTS_ENABLED =
+            new ConfigurationKey<>(
+                    "discord.alerts-enabled",
+                    "<green>You will get a Discord message at every login.</green>",
+                    "After /auth alerts on.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_ALERTS_DISABLED =
+            new ConfigurationKey<>(
+                    "discord.alerts-disabled",
+                    "<yellow>Discord login alerts turned off.</yellow>",
+                    "After /auth alerts off.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_APPROVAL_SENT =
+            new ConfigurationKey<>(
+                    "discord.approval-sent",
+                    "<yellow>Approve this login on Discord: we sent you a direct message.</yellow>",
+                    "Login waiting for the Discord approval.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_APPROVAL_SENT_TOTP =
+            new ConfigurationKey<>(
+                    "discord.approval-sent-totp",
+                    "<yellow>Approve this login on Discord, or use /login <password>"
+                            + " <2fa_code>.</yellow>",
+                    "Login waiting for the Discord approval, for accounts that also have 2FA.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_DM_FAILED =
+            new ConfigurationKey<>(
+                    "discord.dm-failed",
+                    "Could not send the Discord message: allow direct messages from the server"
+                            + " members, or ask staff for help.",
+                    "The Discord message could not be delivered.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_APPROVED =
+            new ConfigurationKey<>(
+                    "discord.approved",
+                    "<green>Login approved on Discord.</green>",
+                    "In game after Approve.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_DENIED_KICK =
+            new ConfigurationKey<>(
+                    "discord.denied-kick",
+                    "<red>The login was denied from Discord.</red>",
+                    "Disconnect message after Deny.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_APPROVAL_TIMEOUT =
+            new ConfigurationKey<>(
+                    "discord.approval-timeout",
+                    "<red>The login was not approved on Discord in time.</red>",
+                    "Disconnect message when nobody answered.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_NOT_ME_KICK =
+            new ConfigurationKey<>(
+                    "discord.not-me-kick",
+                    "<red>Session closed by the account owner from Discord.</red>",
+                    "Disconnect message after Not me.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_UNAVAILABLE =
+            new ConfigurationKey<>(
+                    "discord.unavailable",
+                    "Discord is not available right now.",
+                    "Discord is disabled or the bot is offline.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_RESET_SENT =
+            new ConfigurationKey<>(
+                    "discord.reset-sent",
+                    "<green>We sent a password reset code to your Discord account.</green>",
+                    "After /auth reset.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_USER_INFO =
+            new ConfigurationKey<>(
+                    "discord.user-info",
+                    "<gold>%name%</gold> Discord: %discord% <gray>(login approval: %2fa%, alerts:"
+                            + " %alerts%)</gray>",
+                    "/librelogin user discord <name>.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DISCORD_USER_UNLINKED =
+            new ConfigurationKey<>(
+                    "discord.user-unlinked",
+                    "<green>Unlinked the Discord account of %name%.</green>",
+                    "/librelogin user discord <name> unlink.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> PROMPT_DISCORD_REQUIRED =
+            new ConfigurationKey<>(
+                    "prompt.discord-required",
+                    "This server requires a linked Discord account: &e/auth link",
+                    "Chat reminder for players who must link Discord (discord.require-link).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> ACTION_BAR_DISCORD =
+            new ConfigurationKey<>(
+                    "action-bar.discord",
+                    "&e/auth link",
+                    "Action bar reminder for the required Discord link.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> BOSS_BAR_DISCORD =
+            new ConfigurationKey<>(
+                    "boss-bar.discord",
+                    "<yellow>Link your Discord account to play</yellow> <gray>-</gray>"
+                            + " <white>%seconds%s</white>",
+                    "Boss bar while waiting for the Discord link. %seconds% is the time left.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> SYNTAX_DISCORD_UNLINK =
+            new ConfigurationKey<>(
+                    "syntax.discord-unlink",
+                    "<password>",
+                    "Command syntax parameter hint for /auth unlink.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> SYNTAX_DISCORD_2FA =
+            new ConfigurationKey<>(
+                    "syntax.discord-2fa",
+                    "<on|off> <password>",
+                    "Command syntax parameter hint for /auth 2fa.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> SYNTAX_DISCORD_ALERTS =
+            new ConfigurationKey<>(
+                    "syntax.discord-alerts",
+                    "<on|off>",
+                    "Command syntax parameter hint for /auth alerts.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> SYNTAX_DISCORD_RESET_CONFIRM =
+            new ConfigurationKey<>(
+                    "syntax.discord-reset-confirm",
+                    "<code> <new_password> <new_password>",
+                    "Command syntax parameter hint for /auth reset confirm.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> SYNTAX_USER_DISCORD =
+            new ConfigurationKey<>(
+                    "syntax.user-discord",
+                    "<name> [unlink]",
+                    "Command syntax parameter hint for /librelogin user discord.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_DISCORD_UNLINK =
+            new ConfigurationKey<>(
+                    "autocomplete.discord-unlink",
+                    "password",
+                    "Autocomplete placeholder hint for /auth unlink.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_DISCORD_2FA =
+            new ConfigurationKey<>(
+                    "autocomplete.discord-2fa",
+                    "on|off password",
+                    "Autocomplete placeholder hint for /auth 2fa.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_DISCORD_ALERTS =
+            new ConfigurationKey<>(
+                    "autocomplete.discord-alerts",
+                    "on|off",
+                    "Autocomplete placeholder hint for /auth alerts.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_DISCORD_RESET_CONFIRM =
+            new ConfigurationKey<>(
+                    "autocomplete.discord-reset-confirm",
+                    "code new_password new_password",
+                    "Autocomplete placeholder hint for /auth reset confirm.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_USER_DISCORD =
+            new ConfigurationKey<>(
+                    "autocomplete.user-discord",
+                    "@players unlink",
+                    "Autocomplete placeholder hint for /librelogin user discord.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_DISCORD_WAIT_TITLE =
+            new ConfigurationKey<>(
+                    "dialog.discord-wait.title",
+                    "<gold>Discord approval",
+                    "Title of the dialog waiting for the Discord approval.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_DISCORD_WAIT_TEXT =
+            new ConfigurationKey<>(
+                    "dialog.discord-wait.text",
+                    "We sent you a direct message on Discord: approve this login there.",
+                    "Text of the dialog waiting for the Discord approval.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_DISCORD_WAIT_BUTTON =
+            new ConfigurationKey<>(
+                    "dialog.discord-wait.button",
+                    "Send again",
+                    "Button that sends the Discord approval request again.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_DISCORD_WAIT_CODE_BUTTON =
+            new ConfigurationKey<>(
+                    "dialog.discord-wait.code-button",
+                    "Use 2FA code",
+                    "Button that asks for the 2FA code instead (accounts with 2FA).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_DISCORD_LINK_TITLE =
+            new ConfigurationKey<>(
+                    "dialog.discord-link.title",
+                    "<gold>Link Discord",
+                    "Title of the dialog asking to link Discord (discord.require-link).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_DISCORD_LINK_TEXT =
+            new ConfigurationKey<>(
+                    "dialog.discord-link.text",
+                    "This server requires a linked Discord account. On Discord, type /link %code%"
+                            + " in our server or in a direct message to the bot.",
+                    "Text of the Discord link dialog. %code% is the code.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_DISCORD_LINK_BUTTON =
+            new ConfigurationKey<>(
+                    "dialog.discord-link.button",
+                    "Show the code again",
+                    "Button of the Discord link dialog.",
+                    ConfigurateHelper::getString);
+
     public static final ConfigurationKey<String> DIALOG_EXIT_BUTTON =
             new ConfigurationKey<>(
                     "dialog.exit-button",
@@ -1447,8 +2133,9 @@ public class MessageKeys {
     public static final ConfigurationKey<String> SYNTAX_EMAIL_SET =
             new ConfigurationKey<>(
                     "syntax.email-set",
-                    "<address> <password>",
-                    "Command syntax parameter hint for /email set.",
+                    "<address> [password]",
+                    "Command syntax parameter hint for /email set (no password while verifying a"
+                            + " required email).",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> SYNTAX_EMAIL_VERIFY =

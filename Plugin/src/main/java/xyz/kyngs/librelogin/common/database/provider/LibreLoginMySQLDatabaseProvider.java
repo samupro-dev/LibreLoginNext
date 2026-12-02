@@ -79,6 +79,12 @@ public class LibreLoginMySQLDatabaseProvider extends LibreLoginSQLDatabaseProvid
     }
 
     @Override
+    protected String addEmailLookupIndex() {
+        // MariaDB has no expression indexes (and MySQL needs another syntax): no email index.
+        return null;
+    }
+
+    @Override
     protected String addNicknameLookupIndex() {
         // MariaDB has no expression indexes; the unique index is used through the collation above.
         return null;

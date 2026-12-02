@@ -100,7 +100,10 @@ public class HoconMessages implements Messages {
   https://github.com/samupro-dev/LibreLoginNext
 """,
                         logger,
-                        new ConfigurationMigrator[0]);
+                        new ConfigurationMigrator[] {
+                            new xyz.kyngs.librelogin.common.config.migrate.messages
+                                    .UpdateChangedDefaultsMigrator()
+                        });
 
         var parsed = new ConcurrentHashMap<String, TextComponent>();
         extractKeys("", adept.getHelper().configuration(), parsed);

@@ -30,6 +30,7 @@ import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.database.AuthenticDatabaseProvider;
 import xyz.kyngs.librelogin.common.database.AuthenticUser;
 import xyz.kyngs.librelogin.common.event.events.AuthenticAuthenticatedEvent;
+import xyz.kyngs.librelogin.common.util.GeneralUtil;
 
 /**
  * Common event listener base class managing player connection lifecycles, pre-login validation,
@@ -104,11 +105,31 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
      * 2FA always have to authenticate: a session must never skip the second factor. Sessions are
      * revoked (last authentication cleared) whenever the password or 2FA settings change.
      */
+    // Steps a remembered session must not skip: Discord login approval, and a required email
+    // address or Discord link that the account does not have yet (bypass permissions cannot be
+    // checked before the player exists, so such accounts simply log in with the password).
+    private boolean needsStepAfterPassword(User user) {
+        var config = plugin.getConfiguration();
+        var discord = plugin.getDiscordManager();
+        if (discord != null
+                && user.getDiscordId() != null
+                && user.isDiscordTwoFactorEnabled()
+                && config.get(ConfigurationKeys.DISCORD_TWO_FACTOR)) return true;
+        if (user.getEmail() == null
+                && plugin.getEmailHandler() != null
+                && config.get(ConfigurationKeys.MAIL_REQUIRE_EMAIL)) return true;
+        return user.getDiscordId() == null
+                && discord != null
+                && discord.isAvailable()
+                && config.get(ConfigurationKeys.DISCORD_REQUIRE_LINK);
+    }
+
     private boolean hasValidSession(User user, String ip, Duration sessionTime) {
         return sessionTime != null
                 && !sessionTime.isZero()
                 && !sessionTime.isNegative()
                 && user.getSecret() == null
+                && !needsStepAfterPassword(user)
                 && user.getLastAuthentication() != null
                 && isSessionIpValid(user, ip)
                 && user.getLastAuthentication()
@@ -191,7 +212,7 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
         user.setLastSeen(Timestamp.valueOf(LocalDateTime.now()));
 
         var finalUser = user;
-        plugin.delay(() -> plugin.getDatabaseProvider().updateUser(finalUser), 0);
+        GeneralUtil.runAsync(() -> plugin.getDatabaseProvider().updateUser(finalUser));
 
         if (plugin.getPlayerForUUID(uuid) != player) {
             // The player disconnected while this login was processed (the quit cleanup already

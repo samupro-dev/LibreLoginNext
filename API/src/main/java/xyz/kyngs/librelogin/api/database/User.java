@@ -181,4 +181,96 @@ public interface User {
      * @param email the email address to set, or null to remove
      */
     void setEmail(@Nullable String email);
+
+    /**
+     * Gets the hashed 2FA recovery codes, one per line. Each code works once in place of the TOTP
+     * code.
+     *
+     * @return the serialized hashes, or null if the user has no recovery codes
+     */
+    @Nullable
+    default String getRecoveryCodes() {
+        return null;
+    }
+
+    /**
+     * Sets the hashed 2FA recovery codes.
+     *
+     * @param recoveryCodes the serialized hashes, or null to remove them
+     * @throws UnsupportedOperationException if this implementation cannot store recovery codes (the
+     *     default implementation, unless clearing them)
+     */
+    default void setRecoveryCodes(@Nullable String recoveryCodes) {
+        if (recoveryCodes != null) {
+            throw new UnsupportedOperationException("This User does not store recovery codes");
+        }
+    }
+
+    /**
+     * Gets the ID of the Discord account linked to this account.
+     *
+     * @return the Discord user ID, or null if no Discord account is linked
+     */
+    @Nullable
+    default String getDiscordId() {
+        return null;
+    }
+
+    /**
+     * Sets the ID of the linked Discord account.
+     *
+     * @param discordId the Discord user ID, or null to unlink
+     * @throws UnsupportedOperationException if this implementation cannot store a Discord link (the
+     *     default implementation, unless unlinking)
+     */
+    default void setDiscordId(@Nullable String discordId) {
+        if (discordId != null) {
+            throw new UnsupportedOperationException("This User does not store a Discord link");
+        }
+    }
+
+    /**
+     * Whether logins must be approved from Discord (the linked account receives a message with
+     * approve and deny buttons).
+     *
+     * @return true if Discord login approval is enabled
+     */
+    default boolean isDiscordTwoFactorEnabled() {
+        return false;
+    }
+
+    /**
+     * Enables or disables Discord login approval.
+     *
+     * @param enabled whether logins must be approved from Discord
+     * @throws UnsupportedOperationException if this implementation cannot store the setting (the
+     *     default implementation, unless disabling)
+     */
+    default void setDiscordTwoFactorEnabled(boolean enabled) {
+        if (enabled) {
+            throw new UnsupportedOperationException("This User does not store Discord settings");
+        }
+    }
+
+    /**
+     * Whether the linked Discord account is notified of every login.
+     *
+     * @return true if login alerts are enabled
+     */
+    default boolean isDiscordLoginAlertsEnabled() {
+        return false;
+    }
+
+    /**
+     * Enables or disables Discord login alerts.
+     *
+     * @param enabled whether the linked Discord account is notified of every login
+     * @throws UnsupportedOperationException if this implementation cannot store the setting (the
+     *     default implementation, unless disabling)
+     */
+    default void setDiscordLoginAlertsEnabled(boolean enabled) {
+        if (enabled) {
+            throw new UnsupportedOperationException("This User does not store Discord settings");
+        }
+    }
 }

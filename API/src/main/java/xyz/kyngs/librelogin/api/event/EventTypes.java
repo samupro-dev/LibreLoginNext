@@ -7,6 +7,7 @@
 package xyz.kyngs.librelogin.api.event;
 
 import xyz.kyngs.librelogin.api.event.events.AuthenticatedEvent;
+import xyz.kyngs.librelogin.api.event.events.DiscordLinkEvent;
 import xyz.kyngs.librelogin.api.event.events.LimboServerChooseEvent;
 import xyz.kyngs.librelogin.api.event.events.LobbyServerChooseEvent;
 import xyz.kyngs.librelogin.api.event.events.PasswordChangeEvent;
@@ -44,6 +45,10 @@ public class EventTypes<P, S> {
     /** Event type fired when a player toggles premium auto-login state. */
     public EventType<P, S, PremiumLoginSwitchEvent<P, S>> premiumLoginSwitch =
             new EventType<>(PremiumLoginSwitchEvent.class);
+
+    /** Fired when a Discord account is linked to or unlinked from an account. */
+    public EventType<P, S, DiscordLinkEvent<P, S>> discordLink =
+            new EventType<>(DiscordLinkEvent.class);
 
     /** Package-private constructor preventing external instantiation. */
     EventTypes() {}

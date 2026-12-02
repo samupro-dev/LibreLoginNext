@@ -71,4 +71,14 @@ class DialogPayloadTest {
                         ServerVersion.V_1_21_5));
         assertFalse(PacketEventsAuthDialogs.supports(null, null));
     }
+
+    @Test
+    void readsEmailAddress() {
+        var compound = new NBTCompound();
+        compound.setTag("email", new NBTString("steve@example.com"));
+        assertEquals("steve@example.com", DialogPayload.read(compound).email());
+
+        compound.setTag("email", new NBTString("a".repeat(DialogPayload.MAX_EMAIL_LENGTH + 1)));
+        assertNull(DialogPayload.read(compound).email());
+    }
 }

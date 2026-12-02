@@ -6,18 +6,26 @@
 
 package xyz.kyngs.librelogin.common.mail;
 
-import java.time.Duration;
+import jakarta.activation.DataHandler;
+import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Session;
+import jakarta.mail.Transport;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.util.ByteArrayDataSource;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.Objects;
-import org.apache.commons.mail.EmailConstants;
-import org.apache.commons.mail.EmailException;
-import org.apache.commons.mail.HtmlEmail;
+import java.util.Properties;
 import xyz.kyngs.librelogin.api.mail.EmailHandler;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
 
 /**
- * Default implementation of {@link EmailHandler} using Apache Commons Email over SMTP.
+ * Default implementation of {@link EmailHandler} using Jakarta Mail (Eclipse Angus) over SMTP.
  *
  * <p>Supports automated TLS/SSL protocol negotiation based on the configured SMTP port:
  *
@@ -26,7 +34,8 @@ import xyz.kyngs.librelogin.common.util.GeneralUtil;
  *       verification.
  *   <li><b>Port 587:</b> SMTP with explicit STARTTLS requirement and strict certificate identity
  *       verification.
- *   <li><b>Other ports:</b> Standard plaintext SMTP without transport encryption.
+ *   <li><b>Other ports:</b> STARTTLS when the server offers it, without certificate identity
+ *       verification; plain text otherwise.
  * </ul>
  *
  * Also manages thread context classloader switching during transmission to prevent JavaMail service
@@ -54,58 +63,63 @@ public class AuthenticEMailHandler implements EmailHandler {
         Objects.requireNonNull(subject, "subject must not be null");
         Objects.requireNonNull(content, "content must not be null");
 
+        var config = plugin.getConfiguration();
+        var port = config.get(ConfigurationKeys.MAIL_PORT);
+        var username = config.get(ConfigurationKeys.MAIL_USERNAME);
+        boolean auth = username != null && !username.isBlank();
+
+        var props = new Properties();
+        props.put("mail.smtp.host", config.get(ConfigurationKeys.MAIL_HOST));
+        props.put("mail.smtp.port", String.valueOf(port));
+        props.put("mail.smtp.auth", String.valueOf(auth));
+        props.put("mail.smtp.connectiontimeout", "5000");
+        props.put("mail.smtp.timeout", "5000");
+        props.put("mail.smtp.writetimeout", "5000");
+        switch (port) {
+            // Angus verifies the certificate and the server identity by default.
+            case 465 -> props.put("mail.smtp.ssl.enable", "true");
+            case 587 -> {
+                props.put("mail.smtp.starttls.enable", "true");
+                props.put("mail.smtp.starttls.required", "true");
+            }
+            default -> {
+                // Opportunistic STARTTLS: credentials and reset codes are encrypted whenever the
+                // server offers it. The host name is not checked, but Angus still requires a
+                // certificate the JVM trusts: a relay with a self-signed certificate needs it in
+                // the trust store (or no STARTTLS at all). Use 465 or 587 for verified TLS.
+                props.put("mail.smtp.starttls.enable", "true");
+                props.put("mail.smtp.ssl.checkserveridentity", "false");
+            }
+        }
+
+        // Jakarta Mail finds its (relocated) providers through the context class loader.
+        var previousClassLoader = Thread.currentThread().getContextClassLoader();
         try {
-            var config = plugin.getConfiguration();
-            var port = config.get(ConfigurationKeys.MAIL_PORT);
-
-            var mail = new HtmlEmail();
-
-            mail.setCharset(EmailConstants.UTF_8);
-            mail.setHostName(config.get(ConfigurationKeys.MAIL_HOST));
-            mail.setSmtpPort(port);
-            mail.setSubject(subject);
-            mail.setAuthentication(
-                    config.get(ConfigurationKeys.MAIL_USERNAME),
-                    config.get(ConfigurationKeys.MAIL_PASSWORD));
-            mail.addTo(email);
-            mail.setFrom(
-                    config.get(ConfigurationKeys.MAIL_EMAIL),
-                    config.get(ConfigurationKeys.MAIL_SENDER));
-
-            mail.setSocketConnectionTimeout(Duration.ofSeconds(5));
-            mail.setSocketTimeout(Duration.ofSeconds(5));
-
-            switch (port) {
-                case 465 -> {
-                    mail.setSslSmtpPort(String.valueOf(port));
-                    mail.setSSLOnConnect(true);
-                    mail.setSSLCheckServerIdentity(true);
-                }
-                case 587 -> {
-                    mail.setStartTLSEnabled(true);
-                    mail.setStartTLSRequired(true);
-                    mail.setSSLCheckServerIdentity(true);
-                }
-                default -> {
-                    // Opportunistic STARTTLS: credentials and reset codes are encrypted whenever
-                    // the
-                    // server offers it. No identity check here, so local relays with self-signed
-                    // certificates or without TLS keep working; use 465 or 587 for verified TLS.
-                    mail.setStartTLSEnabled(true);
-                    mail.setSSLOnConnect(false);
-                }
+            Thread.currentThread().setContextClassLoader(getClass().getClassLoader());
+            var message = new MimeMessage(Session.getInstance(props));
+            message.setFrom(
+                    new InternetAddress(
+                            config.get(ConfigurationKeys.MAIL_EMAIL),
+                            config.get(ConfigurationKeys.MAIL_SENDER),
+                            StandardCharsets.UTF_8.name()));
+            message.setRecipient(Message.RecipientType.TO, new InternetAddress(email, true));
+            message.setSubject(subject, StandardCharsets.UTF_8.name());
+            message.setSentDate(new Date());
+            // Written from a DataSource: no content handler (mailcap) lookup is needed.
+            message.setDataHandler(
+                    new DataHandler(
+                            new ByteArrayDataSource(
+                                    content.getBytes(StandardCharsets.UTF_8),
+                                    "text/html; charset=UTF-8")));
+            if (auth) {
+                Transport.send(message, username, config.get(ConfigurationKeys.MAIL_PASSWORD));
+            } else {
+                Transport.send(message);
             }
-
-            mail.setHtmlMsg(content);
-            var previousClassLoader = Thread.currentThread().getContextClassLoader();
-            try {
-                Thread.currentThread().setContextClassLoader(getClass().getClassLoader());
-                mail.send();
-            } finally {
-                Thread.currentThread().setContextClassLoader(previousClassLoader);
-            }
-        } catch (EmailException e) {
+        } catch (MessagingException | UnsupportedEncodingException e) {
             throw new RuntimeException(e);
+        } finally {
+            Thread.currentThread().setContextClassLoader(previousClassLoader);
         }
     }
 

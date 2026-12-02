@@ -33,6 +33,7 @@ import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerCl
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerShowDialog;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -75,6 +76,10 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
         LOGIN("login", "dialog.login.", "librelogin.command.login", false),
         CODE("code", "dialog.code.", "librelogin.command.login", false),
         RESET("reset", "dialog.reset.", "librelogin.command.email", false),
+        EMAIL("email", "dialog.email.", "librelogin.command.email", false),
+        EMAIL_CODE("email-code", "dialog.email-code.", "librelogin.command.email", false),
+        DISCORD_WAIT("discord-wait", "dialog.discord-wait.", "librelogin.command.login", false),
+        DISCORD_LINK("discord-link", "dialog.discord-link.", "librelogin.command.auth", false),
         CHANGE_PASSWORD(
                 "change-password",
                 "dialog.change-password.",
@@ -110,6 +115,11 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
     // Password already verified for an account with 2FA, kept until the code step ends or the
     // player leaves: /login needs both at once.
     private final Map<UUID, String> verifiedPasswords = new ConcurrentHashMap<>();
+    // Players waiting for the Discord approval whose account also has 2FA (may use the code).
+    private final Set<UUID> discordWaitWithCode = ConcurrentHashMap.newKeySet();
+    // The /link code shown in the required Discord link dialog.
+    private final Map<UUID, String> discordLinkCodes = new ConcurrentHashMap<>();
+    private static final ResourceLocation USE_CODE = new ResourceLocation(NAMESPACE, "use-code");
     private volatile @Nullable PacketListenerCommon registered;
 
     /**
@@ -178,6 +188,24 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
         return show(player, Step.UNREGISTER, null);
     }
 
+    @Override
+    public boolean showDiscordLink(P player, String code) {
+        var uuid = plugin.getPlatformHandle().getUUIDForPlayer(player);
+        if (uuid == null) return false;
+        discordLinkCodes.put(uuid, code);
+        return show(player, Step.DISCORD_LINK, null);
+    }
+
+    @Override
+    public boolean showEmail(P player, @Nullable TextComponent notice) {
+        return show(player, Step.EMAIL, notice);
+    }
+
+    // "Forgot password?" works with email, or with a linked Discord account.
+    private boolean resetAvailable() {
+        return mailEnabled() || plugin.getCommandProvider().getDiscordCommand() != null;
+    }
+
     private boolean mailEnabled() {
         return plugin.getEmailHandler() != null
                 && plugin.getCommandProvider().getEmailCommand() != null;
@@ -191,7 +219,17 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
 
         var body = new ArrayList<DialogBody>();
         if (notice != null) body.add(text(version, notice));
-        body.add(text(version, message(step.messages + "text")));
+        var uuid = plugin.getPlatformHandle().getUUIDForPlayer(player);
+        body.add(
+                text(
+                        version,
+                        step == Step.DISCORD_LINK
+                                ? plugin.getMessages()
+                                        .getMessage(
+                                                "dialog.discord-link.text",
+                                                "%code%",
+                                                discordLinkCodes.getOrDefault(uuid, "?"))
+                                : message(step.messages + "text")));
 
         // The 2FA code has its own step, asked only after the password was accepted: the login
         // dialog then does not reveal which accounts use 2FA and has no field to leave empty.
@@ -234,6 +272,20 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
                                 DialogPayload.PASSWORD_REPEAT,
                                 "dialog.reset.password-repeat"));
             }
+            case EMAIL ->
+                    inputs.add(
+                            input(
+                                    version,
+                                    DialogPayload.EMAIL,
+                                    "dialog.email.email",
+                                    DialogPayload.MAX_EMAIL_LENGTH));
+            case EMAIL_CODE ->
+                    inputs.add(
+                            input(
+                                    version,
+                                    DialogPayload.TOKEN,
+                                    "dialog.email-code.code",
+                                    DialogPayload.MAX_TOKEN_LENGTH));
             case CHANGE_PASSWORD -> {
                 inputs.add(
                         passwordInput(
@@ -255,9 +307,15 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
 
         var buttons = new ArrayList<ActionButton>();
         buttons.add(button(version, step.messages + "button", step.action));
-        if (step == Step.LOGIN && mailEnabled())
+        if (step == Step.LOGIN && resetAvailable())
             buttons.add(button(version, "dialog.login.forgot-button", FORGOT));
+        if (step == Step.DISCORD_WAIT && discordWaitWithCode.contains(uuid)) {
+            buttons.add(button(version, "dialog.discord-wait.code-button", USE_CODE));
+        }
         if (step == Step.RESET) buttons.add(button(version, "dialog.reset.back-button", BACK));
+        if (step == Step.EMAIL_CODE) {
+            buttons.add(button(version, "dialog.email-code.back-button", BACK));
+        }
         // Before login the only way out is leaving the server; afterwards the dialog is optional.
         var exit =
                 step.closable
@@ -290,6 +348,8 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
     public void clear(P player) {
         var uuid = plugin.getPlatformHandle().getUUIDForPlayer(player);
         verifiedPasswords.remove(uuid);
+        discordWaitWithCode.remove(uuid);
+        discordLinkCodes.remove(uuid);
         if (open.remove(uuid) == null) return;
         var user = playingUser(player);
         if (user != null) user.sendPacket(new WrapperPlayServerClearDialog());
@@ -299,6 +359,8 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
     public void forget(UUID uuid) {
         open.remove(uuid);
         verifiedPasswords.remove(uuid);
+        discordWaitWithCode.remove(uuid);
+        discordLinkCodes.remove(uuid);
     }
 
     @Override
@@ -335,8 +397,11 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
         // Only the open dialog's own actions; answers beyond the rate limit get no reply.
         boolean valid =
                 key.equals(step.key)
-                        || (key.equals("forgot") && step == Step.LOGIN && mailEnabled())
-                        || (key.equals("back") && step == Step.RESET);
+                        || (key.equals("forgot") && step == Step.LOGIN && resetAvailable())
+                        || (key.equals("use-code")
+                                && step == Step.DISCORD_WAIT
+                                && discordWaitWithCode.contains(uuid))
+                        || (key.equals("back") && (step == Step.RESET || step == Step.EMAIL_CODE));
         if (!valid) return;
         if (plugin.getCommandProvider().getLimiter().tryAndLimit(uuid)) return;
         var payload = DialogPayload.read(packet.getPayload());
@@ -345,15 +410,22 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
 
     private void handle(P player, UUID uuid, Step step, String key, DialogPayload payload) {
         if (key.equals("back")) {
-            show(player, Step.LOGIN, null);
+            show(player, step == Step.EMAIL_CODE ? Step.EMAIL : Step.LOGIN, null);
+            return;
+        }
+        if (key.equals("use-code")) {
+            show(player, Step.CODE, null);
             return;
         }
         boolean forgot = key.equals("forgot");
-        var permission = forgot ? "librelogin.command.email" : step.permission;
+        // Resets go through /email when email is enabled, otherwise through /auth (Discord).
+        var resetPermission =
+                mailEnabled() ? "librelogin.command.email" : "librelogin.command.auth";
+        var permission = forgot || step == Step.RESET ? resetPermission : step.permission;
         var provider = plugin.getCommandProvider();
         var audience = plugin.getPlatformHandle().getAudienceForPlayer(player);
         var password =
-                step == Step.CODE
+                step == Step.CODE || step == Step.DISCORD_WAIT
                         ? verifiedPasswords.get(uuid)
                         : payload.password() == null ? "" : payload.password();
         if (password == null) {
@@ -371,13 +443,20 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
                 throw new InvalidCommandArgument(message("error.no-permission"));
             }
             // A new password must be a single word: /login could never accept one with spaces.
-            boolean newPassword = !forgot && step != Step.CODE && step != Step.UNREGISTER;
+            boolean newPassword =
+                    !forgot
+                            && (step == Step.REGISTER
+                                    || step == Step.RESET
+                                    || step == Step.CHANGE_PASSWORD);
             if (newPassword
                     && (hasWhitespace(password) || (repeat != null && hasWhitespace(repeat)))) {
                 throw new InvalidCommandArgument(message("error.password-contains-spaces"));
             }
             if (forgot) {
-                result = provider.getEmailCommand().onResetPassword(audience);
+                result =
+                        mailEnabled()
+                                ? provider.getEmailCommand().onResetPassword(audience)
+                                : provider.getDiscordCommand().onReset(audience);
             } else {
                 result =
                         switch (step) {
@@ -390,12 +469,19 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
                                     provider.getLoginCommand()
                                             .onLogin(audience, password, payload.code());
                             case RESET ->
-                                    provider.getEmailCommand()
-                                            .onConfirmPassReset(
-                                                    audience,
-                                                    nonNull(payload.token()),
-                                                    password,
-                                                    nonNull(repeat));
+                                    mailEnabled()
+                                            ? provider.getEmailCommand()
+                                                    .onConfirmPassReset(
+                                                            audience,
+                                                            nonNull(payload.token()),
+                                                            password,
+                                                            nonNull(repeat))
+                                            : provider.getDiscordCommand()
+                                                    .onConfirmReset(
+                                                            audience,
+                                                            nonNull(payload.token()),
+                                                            password,
+                                                            nonNull(repeat));
                             case CHANGE_PASSWORD -> {
                                 if (!password.equals(repeat)) {
                                     throw new InvalidCommandArgument(
@@ -408,6 +494,16 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
                             case UNREGISTER ->
                                     provider.getUnregisterCommand()
                                             .onUnregister(audience, password);
+                            case EMAIL ->
+                                    provider.getEmailCommand()
+                                            .onSetMail(audience, nonNull(payload.email()), null);
+                            case EMAIL_CODE ->
+                                    provider.getEmailCommand()
+                                            .onVerifyMail(audience, nonNull(payload.token()));
+                            // Sends the approval request again (the password was kept).
+                            case DISCORD_WAIT ->
+                                    provider.getLoginCommand().onLogin(audience, password, null);
+                            case DISCORD_LINK -> provider.getDiscordCommand().onLink(audience);
                         };
             }
         } catch (InvalidCommandArgument e) {
@@ -415,7 +511,8 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
         }
 
         result.whenComplete((ignored, error) -> {
-            if (!open.containsKey(uuid)) return;
+            // The player left (or a newer session took the UUID): never store its password again.
+            if (!open.containsKey(uuid) || plugin.getPlayerForUUID(uuid) != player) return;
             if (error == null) {
                 onSuccess(player, step, forgot);
                 return;
@@ -438,11 +535,24 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
     // Login and registration are closed by authorize(); the other steps move on here.
     private void onSuccess(P player, Step step, boolean forgot) {
         if (forgot) {
-            show(player, Step.RESET, message("info.reset-password-mail-sent"));
+            show(
+                    player,
+                    Step.RESET,
+                    message(
+                            mailEnabled()
+                                    ? "info.reset-password-mail-sent"
+                                    : "discord.reset-sent"));
         } else if (step == Step.RESET) {
             show(player, Step.LOGIN, message("info.password-reset"));
         } else if (step == Step.CHANGE_PASSWORD) {
             clear(player);
+        } else if (step == Step.EMAIL) {
+            show(player, Step.EMAIL_CODE, message("info.verification-mail-sent"));
+        } else if (step == Step.DISCORD_LINK) {
+            var uuid = plugin.getPlatformHandle().getUUIDForPlayer(player);
+            var discord = plugin.getDiscordManager();
+            if (uuid != null && discord != null)
+                showDiscordLink(player, discord.createLinkCode(uuid));
         }
     }
 
@@ -453,8 +563,15 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
             boolean forgot,
             String password,
             @Nullable TextComponent shown) {
+        boolean approvalSent = isMessage(shown, "discord.approval-sent");
+        boolean approvalSentWithCode = isMessage(shown, "discord.approval-sent-totp");
         if (forgot) {
             show(player, Step.LOGIN, shown);
+        } else if (approvalSent || approvalSentWithCode) {
+            // Right password, the login waits for the answer on Discord.
+            verifiedPasswords.put(uuid, password);
+            if (approvalSentWithCode) discordWaitWithCode.add(uuid);
+            show(player, Step.DISCORD_WAIT, null);
         } else if (step == Step.LOGIN && isMessage(shown, "totp.not-provided")) {
             // Right password, the account uses 2FA: ask for the code.
             verifiedPasswords.put(uuid, password);

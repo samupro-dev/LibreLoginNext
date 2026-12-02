@@ -245,6 +245,10 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
 
     private static final String FORBIDDEN_PASSWORDS_FILE = "forbidden-passwords.txt";
     private static final String FORBIDDEN_PASSWORDS_REMOTE_FILE = "forbidden-passwords-remote.txt";
+    private static final String FORBIDDEN_PASSWORDS_URL =
+            "https://raw.githubusercontent.com/samupro-dev/LibreLoginNext/refs/heads/master/forbidden-passwords.txt";
+    private static final String BLOCKED_DOMAINS_REMOTE_FILE = "blocked-domains-remote.txt";
+    private static final int MAX_BLOCKED_DOMAINS = 1_000_000;
     private static final long MAX_FORBIDDEN_PASSWORDS_DOWNLOAD_BYTES = 16L * 1024 * 1024;
 
     /** Longest password the operator's password-regex is evaluated against (bounds ReDoS cost). */
@@ -253,6 +257,8 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
     private volatile Set<String> forbiddenPasswords = Set.of();
     private volatile Set<String> localForbiddenPasswords = Set.of();
     private volatile Set<String> remoteForbiddenPasswords = Set.of();
+    private volatile Set<String> remoteBlockedDomains = Set.of();
+    private volatile Set<String> blockedEmailDomains = Set.of();
     private volatile Pattern passwordPattern;
     private volatile String passwordPatternSource;
     private final Set<UUID> localOnlinePlayers;
@@ -262,6 +268,7 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
     private AuthenticServerHandler<P, S> serverHandler;
     private TOTPProvider totpProvider;
     private AuthenticImageProjector<P, S> imageProjector;
+    private volatile xyz.kyngs.librelogin.common.discord.DiscordManager<P, S> discordManager;
     private AuthDialogs<P> authDialogs;
     private FloodgateIntegration floodgateApi;
     private LuckPermsIntegration<P, S> luckpermsApi;
@@ -542,6 +549,7 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
             logger.error("An unexpected error occurred while loading forbidden passwords list.", e);
             shutdownProxy(1);
         }
+        loadBlockedEmailDomains();
 
         logger.info("Loaded {} forbidden passwords.", forbiddenPasswords.size());
 
@@ -592,6 +600,7 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         serverHandler = new AuthenticServerHandler<>(this);
 
         this.loginTryListener = new LoginTryListener<>(this);
+        new xyz.kyngs.librelogin.common.listener.LoginHistoryListener<>(this);
 
         GeneralUtil.checkAndMigrate(configuration, logger, this);
 
@@ -619,8 +628,15 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         // must stay available (and enforced) whenever it is enabled.
         totpProvider = configuration.get(TOTP_ENABLED) ? new AuthenticTOTPProvider(this) : null;
         eMailHandler = configuration.get(MAIL_ENABLED) ? new AuthenticEMailHandler(this) : null;
+        if (eMailHandler == null && configuration.get(ConfigurationKeys.MAIL_REQUIRE_EMAIL)) {
+            logger.warn("mail.require-email is on but mail.enabled is off: no email is required.");
+        }
 
         authorizationProvider = new AuthenticAuthorizationProvider<>(this);
+        discordManager =
+                configuration.get(ConfigurationKeys.DISCORD_ENABLED)
+                        ? new xyz.kyngs.librelogin.common.discord.DiscordManager<>(this)
+                        : null;
         commandProvider = new CommandProvider<>(this);
 
         try {
@@ -667,12 +683,23 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                 repeat(this::sendRedisHeartbeat, intervalMillis, intervalMillis);
             } else {
                 logger.warn("Redis clustering failed to connect, continuing in standalone mode.");
+                // Release what connect() allocated, and do not let other features (Discord through
+                // another proxy) believe that Redis is there.
+                try {
+                    redisService.shutdown();
+                } catch (Throwable t) {
+                    logger.debug("Redis cleanup after a failed connection: " + t);
+                }
+                redisService = null;
             }
         }
 
         if (multiProxyEnabled()) {
             logger.info("Detected MultiProxy setup, enabling MultiProxy support...");
         }
+
+        // After Redis: without the bot, Discord messages go through the node that runs it.
+        if (discordManager != null) discordManager.start();
     }
 
     @SuppressWarnings("unchecked")
@@ -1001,11 +1028,36 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         publishForbiddenPasswords();
 
         if (configuration.get(FORBIDDEN_PASSWORDS_DOWNLOAD)) {
-            downloadForbiddenPasswordsAsync(1);
+            downloadRemoteListAsync(
+                    FORBIDDEN_PASSWORDS_URL,
+                    FORBIDDEN_PASSWORDS_REMOTE_FILE,
+                    "forbidden passwords",
+                    downloaded -> {
+                        remoteForbiddenPasswords = readForbiddenPasswordsFromFile(downloaded);
+                        publishForbiddenPasswords();
+                        return forbiddenPasswords.size();
+                    },
+                    nextListGeneration(FORBIDDEN_PASSWORDS_REMOTE_FILE),
+                    1);
         }
     }
 
-    private void publishForbiddenPasswords() {
+    // Each reload starts a new generation of a remote list; older downloads and retries stop.
+    private final Map<String, java.util.concurrent.atomic.AtomicInteger> listGenerations =
+            new ConcurrentHashMap<>();
+
+    private int nextListGeneration(String fileName) {
+        return listGenerations
+                .computeIfAbsent(fileName, key -> new java.util.concurrent.atomic.AtomicInteger())
+                .incrementAndGet();
+    }
+
+    private boolean isCurrentList(String fileName, int generation) {
+        var current = listGenerations.get(fileName);
+        return current != null && current.get() == generation;
+    }
+
+    private synchronized void publishForbiddenPasswords() {
         var combined = new HashSet<String>(localForbiddenPasswords);
         combined.addAll(remoteForbiddenPasswords);
         forbiddenPasswords = Set.copyOf(combined);
@@ -1027,27 +1079,43 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         return set;
     }
 
-    private void downloadForbiddenPasswordsAsync(int attempt) {
+    /** Reads a downloaded list file; returns how many entries it loaded. */
+    @FunctionalInterface
+    private interface RemoteListLoader {
+        int load(File file) throws IOException;
+    }
+
+    /**
+     * Downloads a list (at most {@value #MAX_FORBIDDEN_PASSWORDS_DOWNLOAD_BYTES} bytes) into the
+     * data folder through a temporary file, then hands it to the loader. Retries 5 times, a minute
+     * apart.
+     */
+    private void downloadRemoteListAsync(
+            String url,
+            String fileName,
+            String label,
+            RemoteListLoader loader,
+            int generation,
+            int attempt) {
         if (EXECUTOR == null || EXECUTOR.isShutdown()) {
             return;
         }
         GeneralUtil.runAsync(() -> {
-            if (EXECUTOR == null || EXECUTOR.isShutdown()) {
+            // A reload started a newer download of this list: this one (and its retries) stops.
+            if (EXECUTOR == null || EXECUTOR.isShutdown() || !isCurrentList(fileName, generation)) {
                 return;
             }
             try {
-                var connection =
-                        (HttpURLConnection)
-                                URI.create(
-                                                "https://raw.githubusercontent.com/samupro-dev/LibreLoginNext/refs/heads/master/forbidden-passwords.txt")
-                                        .toURL()
-                                        .openConnection();
+                var connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
 
                 connection.setRequestProperty("User-Agent", GeneralUtil.userAgent(getVersion()));
                 connection.setConnectTimeout(5000);
                 connection.setReadTimeout(10000);
 
-                var tempFile = new File(getDataFolder(), FORBIDDEN_PASSWORDS_REMOTE_FILE + ".tmp");
+                // One temporary file per download: concurrent runs never share it.
+                var tempFile =
+                        Files.createTempFile(getDataFolder().toPath(), fileName + ".", ".tmp")
+                                .toFile();
                 try (var in = new BufferedInputStream(connection.getInputStream());
                         var fos = new FileOutputStream(tempFile)) {
                     var dataBuffer = new byte[8192];
@@ -1070,8 +1138,8 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                     connection.disconnect();
                 }
 
-                // The operator's own forbidden-passwords.txt is never overwritten.
-                var targetFile = new File(getDataFolder(), FORBIDDEN_PASSWORDS_REMOTE_FILE);
+                // The operator's own lists are never overwritten: only the *-remote.txt copy.
+                var targetFile = new File(getDataFolder(), fileName);
                 try {
                     Files.move(
                             tempFile.toPath(),
@@ -1085,23 +1153,97 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                             StandardCopyOption.REPLACE_EXISTING);
                 }
 
-                remoteForbiddenPasswords = readForbiddenPasswordsFromFile(targetFile);
-                publishForbiddenPasswords();
+                if (!isCurrentList(fileName, generation)) {
+                    Files.deleteIfExists(tempFile.toPath());
+                    return;
+                }
                 logger.info(
-                        "Successfully updated forbidden passwords list from remote"
-                                + " repository ({} passwords loaded).",
-                        forbiddenPasswords.size());
+                        "Updated the {} list ({} entries loaded).", label, loader.load(targetFile));
             } catch (Exception e) {
                 logger.warn(
-                        "Failed to download updated forbidden passwords list (attempt"
-                                + " {}/5): {}.",
+                        "Failed to download the {} list (attempt {}/5): {}.",
+                        label,
                         attempt,
                         e.getMessage());
                 if (attempt < 5 && EXECUTOR != null && !EXECUTOR.isShutdown()) {
-                    delay(() -> downloadForbiddenPasswordsAsync(attempt + 1), 60000L);
+                    delay(
+                            () ->
+                                    downloadRemoteListAsync(
+                                            url, fileName, label, loader, generation, attempt + 1),
+                            60000L);
                 }
             }
         });
+    }
+
+    /**
+     * (Re)loads the blocked email domains: mail.blocked-domains plus, when mail.blocked-domains-url
+     * is set, the downloaded blocked-domains-remote.txt (the last copy until a new one arrives).
+     */
+    public void loadBlockedEmailDomains() {
+        var url = configuration.get(ConfigurationKeys.MAIL_BLOCKED_DOMAINS_URL).trim();
+        remoteBlockedDomains = Set.of();
+        if (!url.isEmpty()) {
+            try {
+                remoteBlockedDomains =
+                        readBlockedDomainsFromFile(
+                                new File(getDataFolder(), BLOCKED_DOMAINS_REMOTE_FILE));
+            } catch (IOException e) {
+                logger.warn(
+                        "Ignoring unreadable {}: {}", BLOCKED_DOMAINS_REMOTE_FILE, e.getMessage());
+            }
+        }
+        publishBlockedEmailDomains();
+        if (url.isEmpty()) return;
+        if (!url.regionMatches(true, 0, "https://", 0, 8)) {
+            logger.warn("mail.blocked-domains-url must start with https://; it is not downloaded.");
+            return;
+        }
+        downloadRemoteListAsync(
+                url,
+                BLOCKED_DOMAINS_REMOTE_FILE,
+                "blocked email domains",
+                file -> {
+                    remoteBlockedDomains = readBlockedDomainsFromFile(file);
+                    publishBlockedEmailDomains();
+                    return remoteBlockedDomains.size();
+                },
+                nextListGeneration(BLOCKED_DOMAINS_REMOTE_FILE),
+                1);
+    }
+
+    /**
+     * Gets the blocked email domains (mail.blocked-domains and the downloaded list), normalized.
+     *
+     * @return the domains
+     */
+    public Set<String> getBlockedEmailDomains() {
+        return blockedEmailDomains;
+    }
+
+    private synchronized void publishBlockedEmailDomains() {
+        var combined = new HashSet<String>(remoteBlockedDomains);
+        for (var entry : configuration.get(ConfigurationKeys.MAIL_BLOCKED_DOMAINS)) {
+            var domain = GeneralUtil.normalizeDomain(entry);
+            if (domain != null) combined.add(domain);
+        }
+        blockedEmailDomains = Set.copyOf(combined);
+    }
+
+    private static Set<String> readBlockedDomainsFromFile(File file) throws IOException {
+        if (!file.exists()) return Set.of();
+        var set = new HashSet<String>();
+        try (var reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null && set.size() < MAX_BLOCKED_DOMAINS) {
+                var trimmed = line.trim();
+                if (trimmed.startsWith("#") || trimmed.startsWith("//")) continue;
+                var domain = GeneralUtil.normalizeDomain(trimmed);
+                // A downloaded list never blocks a whole top-level domain.
+                if (domain != null && domain.indexOf('.') > 0) set.add(domain);
+            }
+        }
+        return set;
     }
 
     /**
@@ -1137,6 +1279,15 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
 
     /** Shuts down database connections, integration listeners, and background executor pools. */
     protected void disable() {
+        var discord = discordManager;
+        discordManager = null;
+        if (discord != null) {
+            try {
+                discord.stop();
+            } catch (Throwable t) {
+                logger.error("Failed to stop the Discord bot cleanly", t);
+            }
+        }
         var dialogs = authDialogs;
         authDialogs = null;
         if (dialogs != null) {
@@ -1226,6 +1377,15 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
     public abstract P getPlayerFromIssuer(CommandIssuer issuer);
 
     public abstract P getPlayerForUUID(UUID uuid);
+
+    /**
+     * Checks whether a player has a permission.
+     *
+     * @param player the player
+     * @param permission the permission node
+     * @return true if the player has it
+     */
+    public abstract boolean hasPermission(P player, String permission);
 
     /**
      * Kicks a player connected to this local platform node.
@@ -1382,17 +1542,39 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         if (databaseProvider == null || !configuration.get(REMEMBER_LAST_SERVER)) {
             return;
         }
+        // Read on the calling thread (the main thread on Paper), written on another one: the
+        // database is not used from the main thread, and a dead database cannot hold the shutdown
+        // for more than a few seconds.
+        var pending = new java.util.LinkedHashMap<UUID, String>();
         for (P player : players) {
             var uuid = platformHandle.getUUIDForPlayer(player);
             var server = platformHandle.getPlayersServerName(player);
-            if (uuid == null || server == null) {
-                continue;
-            }
-            try {
-                saveLastServer(uuid, server);
-            } catch (RuntimeException e) {
-                logger.error("Failed to save last server for player " + uuid + " on shutdown", e);
-            }
+            if (uuid != null && server != null) pending.put(uuid, server);
+        }
+        if (pending.isEmpty()) return;
+        var writer =
+                new Thread(
+                        () ->
+                                pending.forEach((uuid, server) -> {
+                                    try {
+                                        saveLastServer(uuid, server);
+                                    } catch (RuntimeException e) {
+                                        logger.error(
+                                                "Failed to save last server for player "
+                                                        + uuid
+                                                        + " on shutdown",
+                                                e);
+                                    }
+                                }),
+                        "LibreLogin-Shutdown-Save");
+        writer.start();
+        try {
+            writer.join(10_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (writer.isAlive()) {
+            logger.warn("Saving the last servers took more than 10 s; shutting down anyway.");
         }
     }
 
@@ -1425,6 +1607,30 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
      * @return the {@link RedisService} instance, or {@code null} if disabled
      */
     @Nullable
+    /**
+     * Gets the Discord integration.
+     *
+     * @return the Discord manager, or null when discord.enabled is off
+     */
+    public xyz.kyngs.librelogin.common.discord.DiscordManager<P, S> getDiscordManager() {
+        return discordManager;
+    }
+
+    /**
+     * Signals LuckPerms (when present) that the player's LibreLogin contexts changed.
+     *
+     * @param player the player
+     */
+    public void signalAuthContext(@Nullable P player) {
+        var luckPerms = luckpermsApi;
+        if (luckPerms == null || player == null) return;
+        try {
+            luckPerms.signalUpdate(player);
+        } catch (Throwable t) {
+            logger.debug("Could not signal the LuckPerms context update: " + t);
+        }
+    }
+
     public RedisService getRedisService() {
         return redisService;
     }
@@ -1458,6 +1664,11 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         var uuid = platformHandle.getUUIDForPlayer(player);
         if (uuid != null) {
             cancelOnExit.put(uuid, task);
+            // The player may have left before the task was registered: nothing would cancel it.
+            if (!localOnlinePlayers.contains(uuid)) {
+                cancelOnExit.remove(uuid, task);
+                task.cancel();
+            }
         }
     }
 

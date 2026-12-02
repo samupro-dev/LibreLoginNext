@@ -110,7 +110,28 @@ public class LoginTryListener<P, S> {
                                 "Too many failed authentication attempts!");
             }
             plugin.getPlatformHandle().kick(wrongPasswordEvent.getPlayer(), component);
+            var discord = plugin.getDiscordManager();
+            var user = wrongPasswordEvent.getUser();
+            if (discord != null && user != null) {
+                discord.notifyStaff("discord.webhook-lockout", "%name%", user.getLastNickname());
+            }
         }
+    }
+
+    /**
+     * Whether the player's address already used up login-security.max-ip-login-attempts. Checked
+     * before a password is verified, so reconnecting does not grant extra attempts.
+     *
+     * @param player the player
+     * @return true if no more attempts are allowed from this address for now
+     */
+    public boolean isIpRateLimited(P player) {
+        int maxIpAttempts = plugin.getConfiguration().get(ConfigurationKeys.MAX_IP_LOGIN_ATTEMPTS);
+        if (maxIpAttempts <= 0) return false;
+        var ip = plugin.anonymizeIP(plugin.getPlatformHandle().getIP(player));
+        if (ip == null) return false;
+        var tries = loginTriesByIp.getIfPresent(ip);
+        return tries != null && tries >= maxIpAttempts;
     }
 
     /**

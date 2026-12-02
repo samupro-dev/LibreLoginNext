@@ -83,7 +83,7 @@ public class VelocityBootstrap implements LibreLoginProvider<Player, RegisteredS
                     .register(
                             this,
                             PreLoginEvent.class,
-                            PostOrder.FIRST,
+                            PostOrder.LAST,
                             lockdown ->
                                     lockdown.setResult(
                                             PreLoginEvent.PreLoginComponentResult.denied(
@@ -116,10 +116,14 @@ public class VelocityBootstrap implements LibreLoginProvider<Player, RegisteredS
      */
     @Subscribe
     public void onShutdown(ProxyShutdownEvent event) {
-        server.getEventManager().unregisterListeners(this);
-        for (var task : server.getScheduler().tasksByPlugin(this)) {
-            task.cancel();
+        try {
+            server.getEventManager().unregisterListeners(this);
+            for (var task : server.getScheduler().tasksByPlugin(this)) {
+                task.cancel();
+            }
+        } finally {
+            // Databases, Redis and the Discord bot are closed even if the steps above fail.
+            libreLogin.disable();
         }
-        libreLogin.disable();
     }
 }

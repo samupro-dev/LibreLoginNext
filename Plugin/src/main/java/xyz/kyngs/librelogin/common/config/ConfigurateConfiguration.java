@@ -64,7 +64,8 @@ public class ConfigurateConfiguration {
         // resolved values and store secrets in plain text, so such files are never rewritten.
         usesSubstitutions =
                 file.exists()
-                        && Files.readString(file.toPath(), StandardCharsets.UTF_8).contains("${");
+                        && containsSubstitution(
+                                Files.readString(file.toPath(), StandardCharsets.UTF_8));
 
         if (!file.exists()) {
             newlyCreated = true;
@@ -159,6 +160,22 @@ public class ConfigurateConfiguration {
      */
     public boolean isWritable() {
         return !usesSubstitutions;
+    }
+
+    /**
+     * Whether HOCON text uses a {@code ${...}} substitution outside comments (option comments may
+     * mention the syntax, as discord.token does).
+     *
+     * @param text the file content
+     * @return true if a non-comment line contains {@code ${}
+     */
+    static boolean containsSubstitution(String text) {
+        for (var line : text.split("\\R")) {
+            var trimmed = line.stripLeading();
+            if (trimmed.startsWith("#") || trimmed.startsWith("//")) continue;
+            if (line.contains("${")) return true;
+        }
+        return false;
     }
 
     /**

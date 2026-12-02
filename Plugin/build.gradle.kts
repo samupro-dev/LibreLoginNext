@@ -91,7 +91,32 @@ tasks.withType<ShadowJar>().configureEach {
     relocate("com.helger.totp", "xyz.kyngs.librelogin.lib.totp")
     relocate("org.apache.commons.codec", "xyz.kyngs.librelogin.lib.codec")
     relocate("com.google.zxing", "xyz.kyngs.librelogin.lib.zxing")
-    relocate("org.apache.commons.mail", "xyz.kyngs.librelogin.lib.mail")
+    relocate("jakarta.mail", "xyz.kyngs.librelogin.lib.mail")
+    relocate("jakarta.activation", "xyz.kyngs.librelogin.lib.activation")
+    relocate("org.eclipse.angus", "xyz.kyngs.librelogin.lib.angus")
+    relocate("net.dv8tion.jda", "xyz.kyngs.librelogin.lib.jda")
+    relocate("okhttp3", "xyz.kyngs.librelogin.lib.okhttp3")
+    relocate("okio.", "xyz.kyngs.librelogin.lib.okio.")
+    relocate("kotlin.", "xyz.kyngs.librelogin.lib.kotlin.")
+    relocate("com.fasterxml.jackson", "xyz.kyngs.librelogin.lib.jackson")
+    relocate("gnu.trove", "xyz.kyngs.librelogin.lib.trove")
+    relocate("com.neovisionaries.ws", "xyz.kyngs.librelogin.lib.websocket")
+    relocate("org.apache.commons.collections4", "xyz.kyngs.librelogin.lib.collections4")
+    /*
+     * Jakarta Mail also reads provider and content handler class names from these text files,
+     * which relocation does not rewrite. Providers come from the (relocated) service files
+     * instead, and messages are written from a DataSource, so no content handler is needed.
+     */
+    exclude(
+        "META-INF/javamail.providers",
+        "META-INF/javamail.default.providers",
+        "META-INF/jakarta.providers",
+        "META-INF/jakarta.default.providers",
+        "META-INF/mailcap",
+        "META-INF/jakarta.mailcap",
+        "META-INF/hk2-locator/**",
+        "META-INF/gfprobe-provider.xml",
+    )
 
     /*
      * Service provider files are merged and rewritten to the relocated class names. Duplicates
@@ -126,7 +151,7 @@ dependencies {
     // Databases
     implementation("com.zaxxer:HikariCP:7.1.0")
     implementation("org.mariadb.jdbc:mariadb-java-client:4.0.0")
-    implementation("org.postgresql:postgresql:42.7.14")
+    implementation("org.postgresql:postgresql:42.7.15")
     implementation("org.xerial:sqlite-jdbc:3.54.1.0")
 
     // Command framework
@@ -145,11 +170,19 @@ dependencies {
         exclude(group = "com.beust", module = "jcommander")
         exclude(group = "com.github.jai-imageio", module = "jai-imageio-core")
     }
-    implementation("org.apache.commons:commons-email:1.6.0")
+    // Jakarta Mail API and its Eclipse Angus implementation (SMTP)
+    implementation("jakarta.mail:jakarta.mail-api:2.1.5")
+    implementation("org.eclipse.angus:angus-mail:2.0.5")
+
+    // Discord bot; the audio libraries (encoding and encryption of voice) are not needed
+    implementation("net.dv8tion:JDA:6.7.0") {
+        exclude(group = "club.minnced", module = "opus-java")
+        exclude(group = "com.google.crypto.tink", module = "tink")
+    }
 
     // Platform and integration APIs, provided at runtime by the server or other plugins
     compileOnly("com.google.guava:guava:32.1.3-jre")
-    compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
+    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     compileOnly("com.github.retrooper:packetevents-spigot:2.14.0")
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
     compileOnly("net.luckperms:api:5.5")

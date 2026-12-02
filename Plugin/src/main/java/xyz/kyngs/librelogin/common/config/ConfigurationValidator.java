@@ -11,6 +11,7 @@ import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.AUTO_PURGE_IN
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.DEFAULT_CRYPTO_PROVIDER;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.IP_ATTEMPTS_EXPIRE_MILLIS;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.IP_LIMIT;
+import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MAIL_MAX_ACCOUNTS_PER_EMAIL;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MAIL_PORT;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MAX_IP_LOGIN_ATTEMPTS;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MAX_LOGIN_ATTEMPTS;
@@ -28,6 +29,7 @@ import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.REDIS_TIMEOUT
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.SECONDS_TO_AUTHORIZE;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.SESSION_TIMEOUT;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.TOTP_DELAY;
+import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.TOTP_RECOVERY_CODES;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,6 +118,10 @@ public final class ConfigurationValidator {
         atLeastLong(helper, IP_ATTEMPTS_EXPIRE_MILLIS, 1, problems);
         atLeast(helper, AUTO_PURGE_INACTIVE_DAYS, 0, problems);
         atLeast(helper, TOTP_DELAY, 0, problems);
+        between(helper, TOTP_RECOVERY_CODES, 0, 50, problems);
+        between(helper, ConfigurationKeys.DISCORD_APPROVAL_TIMEOUT_SECONDS, 10, 600, problems);
+        between(helper, ConfigurationKeys.LOGIN_HISTORY_SIZE, 0, 100, problems);
+        minusOneOrAtLeast(helper, MAIL_MAX_ACCOUNTS_PER_EMAIL, 1, problems);
         between(helper, MAIL_PORT, 1, 65535, problems);
         between(helper, REDIS_PORT, 1, 65535, problems);
         atLeast(helper, REDIS_DATABASE, 0, problems);

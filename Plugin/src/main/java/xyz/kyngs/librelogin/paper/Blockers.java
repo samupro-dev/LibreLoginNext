@@ -116,6 +116,12 @@ public class Blockers implements Listener {
                 return;
             }
         }
+        // /auth checks the player's state itself (link, reset before login).
+        if (strippedCommand.equals("auth")
+                && configuration.get(
+                        xyz.kyngs.librelogin.common.config.ConfigurationKeys.DISCORD_ENABLED)) {
+            return;
+        }
 
         event.setCancelled(true);
         new PaperAudience(event.getPlayer())
@@ -231,6 +237,20 @@ public class Blockers implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onVehicleEnter(VehicleEnterEvent event) {
         if (event.getEntered() instanceof Player player) {
+            cancelIfNeeded(player, event);
+        }
+    }
+
+    // These two events have their own HandlerList, so the generic interaction handlers miss them.
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onArmorStandManipulate(
+            org.bukkit.event.player.PlayerArmorStandManipulateEvent event) {
+        cancelIfNeeded(event.getPlayer(), event);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onHangingBreak(org.bukkit.event.hanging.HangingBreakByEntityEvent event) {
+        if (event.getRemover() instanceof Player player) {
             cancelIfNeeded(player, event);
         }
     }

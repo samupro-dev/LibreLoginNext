@@ -123,17 +123,23 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         floodgateHelper = this.plugin.floodgateEnabled() ? new FloodgateHelper() : null;
         ipCache =
                 Caffeine.newBuilder()
-                        .expireAfterWrite(2, TimeUnit.MINUTES)
+                        // Covers the 1.20.2+ configuration phase (resource packs); entries are
+                        // removed at join anyway.
+                        .expireAfterWrite(10, TimeUnit.MINUTES)
                         .maximumSize(10_000)
                         .build();
         readOnlyUserCache =
                 Caffeine.newBuilder()
-                        .expireAfterWrite(2, TimeUnit.MINUTES)
+                        // Covers the 1.20.2+ configuration phase (resource packs); entries are
+                        // removed at join anyway.
+                        .expireAfterWrite(10, TimeUnit.MINUTES)
                         .maximumSize(10_000)
                         .build();
         spawnLocationCache =
                 Caffeine.newBuilder()
-                        .expireAfterWrite(2, TimeUnit.MINUTES)
+                        // Covers the 1.20.2+ configuration phase (resource packs); entries are
+                        // removed at join anyway.
+                        .expireAfterWrite(10, TimeUnit.MINUTES)
                         .maximumSize(10_000)
                         .build();
         joinedWhileDead =

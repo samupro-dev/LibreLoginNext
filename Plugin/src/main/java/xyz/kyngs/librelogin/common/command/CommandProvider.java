@@ -50,6 +50,7 @@ public class CommandProvider<P, S> extends AuthenticHandler<P, S> {
     private final ChangePasswordCommand<P> changePasswordCommand;
     private final UnregisterCommand<P> unregisterCommand;
     private EMailCommand<P> emailCommand;
+    private xyz.kyngs.librelogin.common.command.commands.discord.DiscordCommand<P> discordCommand;
 
     /**
      * Constructs a new command provider, initializes context resolvers, exception handlers, rate
@@ -249,6 +250,13 @@ public class CommandProvider<P, S> extends AuthenticHandler<P, S> {
             emailCommand = new EMailCommand<>(plugin);
             manager.registerCommand(emailCommand);
         }
+
+        if (plugin.getDiscordManager() != null) {
+            discordCommand =
+                    new xyz.kyngs.librelogin.common.command.commands.discord.DiscordCommand<>(
+                            plugin);
+            manager.registerCommand(discordCommand);
+        }
     }
 
     /**
@@ -348,6 +356,16 @@ public class CommandProvider<P, S> extends AuthenticHandler<P, S> {
      */
     public EMailCommand<P> getEmailCommand() {
         return emailCommand;
+    }
+
+    /**
+     * Obtains the registered /auth command, used by the dialogs.
+     *
+     * @return the Discord command, or {@code null} when Discord is disabled
+     */
+    public xyz.kyngs.librelogin.common.command.commands.discord.DiscordCommand<P>
+            getDiscordCommand() {
+        return discordCommand;
     }
 
     /**

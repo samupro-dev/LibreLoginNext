@@ -27,6 +27,7 @@ public class RedisPubSubHandler implements RedisPubSubListener<String, String> {
 
     private static final String MSG_INVALIDATE_USER = "INVALIDATE_USER:";
     private static final String MSG_REMOTE_KICK = "REMOTE_KICK:";
+    private static final String MSG_DISCORD = "DISCORD:";
 
     private final AuthenticLibreLogin<?, ?> plugin;
     private final StatefulRedisPubSubConnection<String, String> pubSubConnection;
@@ -86,11 +87,45 @@ public class RedisPubSubHandler implements RedisPubSubListener<String, String> {
         publish(MSG_REMOTE_KICK + uuid + ":" + serverId + ":" + encodedReason);
     }
 
+    /**
+     * Publishes a Discord bridge message (see DiscordManager) to every node.
+     *
+     * @param encoded the encoded message
+     */
+    public void publishDiscord(@NotNull String encoded) {
+        publish(MSG_DISCORD + encoded);
+    }
+
     private void publish(String message) {
+        publish(message, true);
+    }
+
+    // A lost invalidation leaves other proxies with a stale copy: a failed publish is retried
+    // once (asynchronous failures included) before it is logged.
+    private void publish(String message, boolean retry) {
         try {
-            pubSubConnection.async().publish(CHANNEL_EVENTS, message);
+            pubSubConnection
+                    .async()
+                    .publish(CHANNEL_EVENTS, message)
+                    .whenComplete((receivers, error) -> {
+                        if (error == null) return;
+                        if (retry) {
+                            publish(message, false);
+                        } else {
+                            logger.warn(
+                                    "Failed to publish Redis event ("
+                                            + describe(message)
+                                            + "): "
+                                            + error.getMessage());
+                        }
+                    });
         } catch (Throwable t) {
-            logger.warn("Failed to publish Redis event (" + message + "): " + t.getMessage());
+            if (retry) {
+                publish(message, false);
+                return;
+            }
+            logger.warn(
+                    "Failed to publish Redis event (" + describe(message) + "): " + t.getMessage());
         }
     }
 
@@ -101,7 +136,12 @@ public class RedisPubSubHandler implements RedisPubSubListener<String, String> {
         }
 
         try {
-            if (message.startsWith(MSG_INVALIDATE_USER)) {
+            if (message.startsWith(MSG_DISCORD)) {
+                var discord = plugin.getDiscordManager();
+                if (discord != null) {
+                    discord.onBridgeMessage(message.substring(MSG_DISCORD.length()));
+                }
+            } else if (message.startsWith(MSG_INVALIDATE_USER)) {
                 var payload = message.substring(MSG_INVALIDATE_USER.length());
                 var parts = payload.split(":");
                 if (parts.length >= 1) {
@@ -138,8 +178,25 @@ public class RedisPubSubHandler implements RedisPubSubListener<String, String> {
             }
         } catch (Throwable t) {
             logger.warn(
-                    "Error processing Redis pub/sub message (" + message + "): " + t.getMessage());
+                    "Error processing Redis pub/sub message ("
+                            + describe(message)
+                            + "): "
+                            + t.getMessage());
         }
+    }
+
+    /**
+     * Describes a cluster message for logs without its content: Discord bridge messages carry
+     * password reset and link codes.
+     *
+     * @param message the raw message
+     * @return the message type and length
+     */
+    static String describe(String message) {
+        if (message == null) return "null";
+        int colon = message.indexOf(':');
+        var type = colon > 0 && colon <= 32 ? message.substring(0, colon) : "unknown";
+        return type + ", " + message.length() + " chars";
     }
 
     @SuppressWarnings("unchecked")

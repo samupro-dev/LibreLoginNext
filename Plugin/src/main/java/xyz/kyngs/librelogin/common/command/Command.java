@@ -163,6 +163,25 @@ public class Command<P> extends BaseCommand {
     }
 
     /**
+     * Like {@link #runAsync}, for commands that end with an asynchronous step (a Discord message):
+     * the task returns that step, or null when there is none, and no worker thread waits for it.
+     *
+     * @param task the command body
+     * @return a completion stage that completes after the returned step
+     */
+    public CompletionStage<Void> runAsyncThen(
+            java.util.function.Supplier<CompletionStage<Void>> task) {
+        var next = new java.util.concurrent.atomic.AtomicReference<CompletionStage<Void>>();
+        return runAsync(() -> next.set(task.get()))
+                .thenCompose(ignored -> {
+                    var stage = next.get();
+                    return stage != null
+                            ? stage
+                            : java.util.concurrent.CompletableFuture.completedFuture(null);
+                });
+    }
+
+    /**
      * Resolves the {@link User} database entity for a given player, validating console and
      * Floodgate status.
      *
@@ -221,8 +240,131 @@ public class Command<P> extends BaseCommand {
      *
      * @param user the user whose sessions are revoked (persist with {@code updateUser})
      */
-    protected static void revokeSessions(User user) {
+    /**
+     * Checks a password reset code (sent by email or Discord) and sets the new password.
+     *
+     * @param audience the player's audience
+     * @param player the player
+     * @param user the account
+     * @param token the typed code
+     * @param password the new password
+     * @param passwordRepeat the repeated new password
+     */
+    protected void confirmPasswordReset(
+            Audience audience,
+            P player,
+            User user,
+            String token,
+            String password,
+            String passwordRepeat) {
+        var cache = plugin.getAuthorizationProvider().getPasswordResetCache();
+        var cached = cache.getIfPresent(user.getUuid());
+        if (cached == null) {
+            throw new InvalidCommandArgument(getMessage("error.no-password-reset"));
+        }
+        if (!java.security.MessageDigest.isEqual(
+                cached.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                token.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+            throw new InvalidCommandArgument(getMessage("error.wrong-password-reset"));
+        }
+        if (!password.equals(passwordRepeat)) {
+            throw new InvalidCommandArgument(getMessage("error.password-not-match"));
+        }
+
+        var old = user.getHashedPassword();
+        setPassword(audience, user, password, "info.resetting-password");
+
+        cache.invalidate(user.getUuid());
+        getDatabaseProvider().updateUser(user);
+        audience.sendMessage(getMessage("info.password-reset"));
+
+        plugin.getEventProvider()
+                .unsafeFire(
+                        plugin.getEventTypes().passwordChange,
+                        new xyz.kyngs.librelogin.common.event.events.AuthenticPasswordChangeEvent<>(
+                                user, player, plugin, old));
+    }
+
+    /**
+     * Sends a password reset code to the account's linked Discord account, reusing a pending one.
+     *
+     * @param audience the player's audience
+     * @param user the account
+     */
+    protected CompletionStage<Void> sendResetCodeOnDiscord(Audience audience, User user) {
+        var discord = plugin.getDiscordManager();
+        if (discord == null || !discord.isAvailable()) {
+            throw new InvalidCommandArgument(getMessage("discord.unavailable"));
+        }
+        if (user.getDiscordId() == null) {
+            throw new InvalidCommandArgument(getMessage("discord.not-linked"));
+        }
+        var cache = plugin.getAuthorizationProvider().getPasswordResetCache();
+        var pending = cache.getIfPresent(user.getUuid());
+        var token = pending != null ? pending : GeneralUtil.generateAlphanumericText(16);
+        // No worker thread waits for Discord: the answer is sent when the message is delivered.
+        return discord.sendResetCode(user, token)
+                .completeOnTimeout(false, 10, java.util.concurrent.TimeUnit.SECONDS)
+                .exceptionally(error -> false)
+                .thenAccept(sent -> {
+                    if (!sent) throw new InvalidCommandArgument(getMessage("discord.dm-failed"));
+                    cache.put(user.getUuid(), token);
+                    audience.sendMessage(getMessage("discord.reset-sent"));
+                });
+    }
+
+    /**
+     * Ends remembered IP sessions after a credential change and drops any pending password reset
+     * code. The stored IP stays: it is needed by the per-IP account limit and by staff tools, and a
+     * session without a last authentication is never resumed.
+     *
+     * @param user the account
+     */
+    protected void revokeSessions(User user) {
         user.setLastAuthentication(null);
-        user.setIp(null);
+        forgetPendingReset(user);
+    }
+
+    /**
+     * Drops a pending password reset code: it must not outlive a password, email or account change.
+     *
+     * @param user the account
+     */
+    protected void forgetPendingReset(User user) {
+        plugin.getAuthorizationProvider().getPasswordResetCache().invalidate(user.getUuid());
+    }
+
+    /**
+     * Clears the Discord link in memory (the caller saves the user), returning the old Discord ID
+     * so the caller can fire the event after saving with {@link #fireDiscordUnlinked}.
+     *
+     * @param user the account
+     * @return the Discord ID that was linked, or null
+     */
+    protected @org.jetbrains.annotations.Nullable String clearDiscordLink(User user) {
+        var old = user.getDiscordId();
+        user.setDiscordId(null);
+        user.setDiscordTwoFactorEnabled(false);
+        user.setDiscordLoginAlertsEnabled(false);
+        return old;
+    }
+
+    /**
+     * Fires the unlink event for a link cleared with {@link #clearDiscordLink}.
+     *
+     * @param user the account
+     * @param player the online player, or null
+     * @param oldDiscordId the Discord ID that was linked, or null (no event then)
+     */
+    protected void fireDiscordUnlinked(
+            User user,
+            @org.jetbrains.annotations.Nullable P player,
+            @org.jetbrains.annotations.Nullable String oldDiscordId) {
+        if (oldDiscordId == null) return;
+        plugin.getEventProvider()
+                .unsafeFire(
+                        plugin.getEventTypes().discordLink,
+                        new xyz.kyngs.librelogin.common.event.events.AuthenticDiscordLinkEvent<>(
+                                user, player, plugin, oldDiscordId, false));
     }
 }

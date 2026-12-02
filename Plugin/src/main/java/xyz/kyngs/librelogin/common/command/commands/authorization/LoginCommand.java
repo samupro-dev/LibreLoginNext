@@ -21,6 +21,7 @@ import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.crypto.VerifyOnlyCryptoProvider;
 import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
+import xyz.kyngs.librelogin.common.totp.RecoveryCodes;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
 
 /**
@@ -55,12 +56,18 @@ public class LoginCommand<P> extends AuthorizationCommand<P> {
     @CommandCompletion("%autocomplete.login")
     public CompletionStage<Void> onLogin(
             Audience sender, @Single String password, @Optional String code) {
-        return runAsync(() -> {
+        return runAsyncThen(() -> {
             var player = getPlayer(sender);
             checkUnauthorized(player);
             var user = getUser(player);
             if (!user.isRegistered()) {
                 throw new InvalidCommandArgument(getMessage("error.not-registered"));
+            }
+
+            if (plugin.getLoginTryListener().isIpRateLimited(player)) {
+                var message = getMessage("kick.error-ip-rate-limited");
+                plugin.getPlatformHandle().kick(player, message);
+                throw new InvalidCommandArgument(message);
             }
 
             var locked = plugin.getLoginTryListener().remainingLockoutSeconds(user.getUuid());
@@ -90,8 +97,20 @@ public class LoginCommand<P> extends AuthorizationCommand<P> {
             }
 
             var secret = user.getSecret();
+            RecoveryCodes.Consumed recovery = null;
+            // Discord approval replaces the 2FA code unless the player typed one.
+            var discord = plugin.getDiscordManager();
+            boolean discordApproval =
+                    discord != null
+                            && user.getDiscordId() != null
+                            && user.isDiscordTwoFactorEnabled()
+                            && plugin.getConfiguration()
+                                    .get(
+                                            xyz.kyngs.librelogin.common.config.ConfigurationKeys
+                                                    .DISCORD_TWO_FACTOR)
+                            && (secret == null || code == null);
 
-            if (secret != null) {
+            if (secret != null && !discordApproval) {
                 var totp = plugin.getTOTPProvider();
 
                 if (totp == null) {
@@ -108,15 +127,32 @@ public class LoginCommand<P> extends AuthorizationCommand<P> {
                         throw new InvalidCommandArgument(getMessage("totp.not-provided"));
                     }
 
-                    int parsedCode;
+                    var normalized = RecoveryCodes.normalize(code);
+                    boolean valid;
 
-                    try {
-                        parsedCode = Integer.parseInt(code.trim().replace(" ", ""));
-                    } catch (NumberFormatException e) {
-                        throw new InvalidCommandArgument(getMessage("totp.wrong"));
+                    if (RecoveryCodes.isRecoveryCode(normalized)) {
+                        recovery =
+                                RecoveryCodes.consume(
+                                        user.getRecoveryCodes(),
+                                        normalized,
+                                        plugin::getCryptoProvider);
+                        valid = recovery != null;
+                        if (valid) {
+                            // Saved now: a used code must not work again even if login fails later.
+                            user.setRecoveryCodes(recovery.remaining());
+                            getDatabaseProvider().updateUser(user);
+                        }
+                    } else {
+                        int parsedCode;
+                        try {
+                            parsedCode = Integer.parseInt(normalized);
+                        } catch (NumberFormatException e) {
+                            throw new InvalidCommandArgument(getMessage("totp.wrong"));
+                        }
+                        valid = totp.verify(parsedCode, secret);
                     }
 
-                    if (!totp.verify(parsedCode, secret)) {
+                    if (!valid) {
                         plugin.getEventProvider()
                                 .unsafeFire(
                                         plugin.getEventTypes().wrongPassword,
@@ -135,11 +171,50 @@ public class LoginCommand<P> extends AuthorizationCommand<P> {
                 }
             }
 
-            if (!getMessages().isEmpty("info.logged-in")) {
+            if (discordApproval) {
+                boolean hasTotp = secret != null;
+                // No worker thread waits for Discord. A request that is not delivered in time is
+                // withdrawn, so it cannot be approved after the player was told it failed.
+                return discord.requestApproval(user, player)
+                        .completeOnTimeout(false, 10, java.util.concurrent.TimeUnit.SECONDS)
+                        .exceptionally(error -> false)
+                        .thenAccept(sent -> {
+                            if (!sent) {
+                                discord.cancelApproval(user.getUuid(), player);
+                                throw new InvalidCommandArgument(
+                                        getMessage(
+                                                hasTotp
+                                                        ? "totp.not-provided"
+                                                        : "discord.dm-failed"));
+                            }
+                            // Not an error: the login continues when the player answers.
+                            throw new InvalidCommandArgument(
+                                    getMessage(
+                                            hasTotp
+                                                    ? "discord.approval-sent-totp"
+                                                    : "discord.approval-sent"));
+                        });
+            }
+
+            if (!getMessages().isEmpty("info.logged-in")
+                    && !getAuthorizationProvider()
+                            .requiresEmail(
+                                    user, player, AuthenticatedEvent.AuthenticationReason.LOGIN)
+                    && !getAuthorizationProvider()
+                            .requiresDiscord(
+                                    user, player, AuthenticatedEvent.AuthenticationReason.LOGIN)) {
                 sender.sendMessage(getMessage("info.logged-in"));
+            }
+            if (recovery != null) {
+                sender.sendMessage(
+                        getMessage(
+                                "totp.recovery-code-used",
+                                "%remaining%",
+                                String.valueOf(recovery.count())));
             }
             getAuthorizationProvider()
                     .authorize(user, player, AuthenticatedEvent.AuthenticationReason.LOGIN);
+            return null;
         });
     }
 }

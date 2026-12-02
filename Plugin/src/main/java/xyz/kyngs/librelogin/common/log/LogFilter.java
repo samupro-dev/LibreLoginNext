@@ -31,7 +31,8 @@ public abstract class LogFilter {
                     "changepass",
                     "email",
                     "unregister",
-                    "cracked");
+                    "cracked",
+                    "auth");
 
     private static final Set<String> PROTECTED_SUB_COMMANDS =
             Set.of(
