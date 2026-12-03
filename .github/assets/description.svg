@@ -1,0 +1,696 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="9003" viewBox="0 0 1600 9003" role="img" aria-labelledby="title desc">
+<title id="title">LibreLogin Next</title>
+<desc id="desc">Overview of LibreLogin Next: features, login flow, compatibility, commands, migrations, developer API, jar contents and project background.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0.3" y2="1">
+    <stop offset="0" stop-color="#090E1C"/><stop offset="0.5" stop-color="#0D1430"/><stop offset="1" stop-color="#150F33"/>
+  </linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#22D3EE"/><stop offset="0.5" stop-color="#818CF8"/><stop offset="1" stop-color="#C084FC"/>
+  </linearGradient>
+  <linearGradient id="rail" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#22D3EE"/><stop offset="0.5" stop-color="#818CF8"/><stop offset="1" stop-color="#34D399"/>
+  </linearGradient>
+  <linearGradient id="fadeRight" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0.4" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="discordBtn" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#5865F2"/><stop offset="1" stop-color="#7C3AED"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.8" cy="0.1" r="0.5">
+    <stop offset="0" stop-color="#6366F1" stop-opacity="0.32"/><stop offset="1" stop-color="#6366F1" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="glowEnd" cx="0.5" cy="0.6" r="0.5">
+    <stop offset="0" stop-color="#5865F2" stop-opacity="0.28"/><stop offset="1" stop-color="#5865F2" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="blocks" width="32" height="32" patternUnits="userSpaceOnUse">
+    <rect x="1" y="1" width="30" height="30" rx="3" fill="none" stroke="#FFFFFF" stroke-opacity="0.055"/>
+  </pattern>
+  <mask id="heroMask"><rect width="1600" height="540" fill="url(#fadeRight)"/></mask>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+    <path d="M0 0 L10 5 L0 10 Z" fill="#94A3B8"/>
+  </marker>
+  <clipPath id="frame"><rect width="1600" height="9003" rx="24"/></clipPath>
+</defs>
+<g clip-path="url(#frame)" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<rect width="1600" height="9003" fill="url(#bg)"/>
+<rect width="1600" height="540" fill="url(#blocks)" mask="url(#heroMask)"/>
+<rect width="1600" height="1100" fill="url(#glow)"/>
+<rect y="8303" width="1600" height="700" fill="url(#glowEnd)"/>
+<rect x="0.5" y="0.5" width="1599" height="9002" rx="24" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
+<g fill="#818CF8"><rect x="993" y="33" width="30" height="30" rx="3" fill-opacity="0.10"/><rect x="1537" y="97" width="30" height="30" rx="3" fill-opacity="0.12"/><rect x="1505" y="481" width="30" height="30" rx="3" fill-opacity="0.08"/><rect x="929" y="481" width="30" height="30" rx="3" fill="#22D3EE" fill-opacity="0.08"/></g>
+<g transform="translate(74 92) scale(0.235)"><g transform="translate(17.6 13.9) scale(0.92)"> <path d="M120 0 L228 40 V118 C228 186 182 226 120 248 C58 226 12 186 12 118 V40 Z" fill="#0F172A" fill-opacity="0.85" stroke="url(#accent)" stroke-width="5" stroke-linejoin="round"/> <path d="M120 22 L208 54 V118 C208 172 172 205 120 225 C68 205 32 172 32 118 V54 Z" fill="url(#accent)" fill-opacity="0.08"/> <path d="M90 118 V96 C90 79 103 66 120 66 C137 66 150 79 150 96 V118" fill="none" stroke="#E0E7FF" stroke-width="10" stroke-linecap="round"/> <rect x="74" y="114" width="92" height="74" rx="14" fill="url(#accent)"/> <circle cx="120" cy="144" r="10" fill="#0B1020"/> <rect x="116" y="148" width="8" height="20" rx="4" fill="#0B1020"/> </g></g>
+<text x="144.0" y="132.0" font-size="15" font-weight="600" fill="#A5B4FC" text-anchor="start" letter-spacing="3.5">AUTHENTICATION FOR PAPER &amp; VELOCITY</text>
+<text x="78" y="236" font-size="84" font-weight="800" letter-spacing="-2" fill="#F8FAFC">LibreLogin <tspan fill="url(#accent)">Next</tspan></text>
+<text x="82.0" y="292.0" font-size="21" font-weight="400" fill="#CBD5E1" text-anchor="start">Password login for offline-mode accounts, premium autologin, two-factor</text>
+<text x="82.0" y="323.5" font-size="21" font-weight="400" fill="#CBD5E1" text-anchor="start">authentication and account recovery for Velocity networks and Paper</text>
+<text x="82.0" y="355.0" font-size="21" font-weight="400" fill="#CBD5E1" text-anchor="start">servers. It respects player privacy: accounts stay in the database you run.</text>
+<g transform="translate(82 403)" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 1 L20 4.5 V11 C20 16.5 15.5 20 11 22 C6.5 20 2 16.5 2 11 V4.5 Z"/><path d="M7 11.5 L10 14.5 L15 8.5"/></g>
+<text x="112.0" y="420.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">No telemetry</text>
+<g transform="translate(227.76 403)" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 1 L20 4.5 V11 C20 16.5 15.5 20 11 22 C6.5 20 2 16.5 2 11 V4.5 Z"/><path d="M7 11.5 L10 14.5 L15 8.5"/></g>
+<text x="257.8" y="420.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">No downloads you can't turn off</text>
+<g transform="translate(515.64 403)" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 1 L20 4.5 V11 C20 16.5 15.5 20 11 22 C6.5 20 2 16.5 2 11 V4.5 Z"/><path d="M7 11.5 L10 14.5 L15 8.5"/></g>
+<text x="545.6" y="420.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">Hashed IP storage (HMAC-SHA256)</text>
+<rect x="82.0" y="448" width="174" height="30" rx="7" fill="#34D399" fill-opacity="0.12" stroke="#34D399" stroke-opacity="0.35"/>
+<text x="169.2" y="468.0" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">Paper 1.13.2 – 26.3</text>
+<rect x="266.3" y="448" width="167" height="30" rx="7" fill="#22D3EE" fill-opacity="0.12" stroke="#22D3EE" stroke-opacity="0.35"/>
+<text x="349.6" y="468.0" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">Velocity 3.x / 4.x</text>
+<rect x="442.9" y="448" width="167" height="30" rx="7" fill="#818CF8" fill-opacity="0.12" stroke="#818CF8" stroke-opacity="0.35"/>
+<text x="526.2" y="468.0" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">Clients 1.7 – 26.3</text>
+<rect x="619.5" y="448" width="90" height="30" rx="7" fill="#C084FC" fill-opacity="0.12" stroke="#C084FC" stroke-opacity="0.35"/>
+<text x="664.3" y="468.0" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">Java 17+</text>
+<rect x="719.1" y="448" width="82" height="30" rx="7" fill="#FBBF24" fill-opacity="0.12" stroke="#FBBF24" stroke-opacity="0.35"/>
+<text x="760.1" y="468.0" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">MPL-2.0</text>
+<g transform="translate(1000 96)">
+<rect x="0.0" y="0.0" width="520.0" height="370.0" rx="18" fill="#070B16" fill-opacity="0.75" stroke="#FFFFFF" stroke-opacity="0.12"/>
+<text x="32.0" y="44.0" font-size="12" font-weight="700" fill="#94A3B8" text-anchor="start" letter-spacing="2.5">EXAMPLE LOGIN</text>
+<line x1="56" y1="96" x2="56" y2="306" stroke="url(#rail)" stroke-width="2" stroke-dasharray="4 5"/>
+<circle cx="56" cy="96" r="18" fill="#0B1226" stroke="#22D3EE" stroke-width="2"/>
+<g fill="none" stroke="#22D3EE" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="52" cy="96" r="5"/><path d="M57 96 H66 M63 96 V100"/></g>
+<text x="94.0" y="87.0" font-size="11" font-weight="700" fill="#22D3EE" text-anchor="start" letter-spacing="2">PASSWORD</text>
+<text x="94.0" y="112.0" font-size="20" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">/login ••••••••••</text>
+<circle cx="56" cy="166" r="18" fill="#0B1226" stroke="#818CF8" stroke-width="2"/>
+<g fill="none" stroke="#818CF8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M56 158 V166 L62 170"/></g>
+<text x="94.0" y="157.0" font-size="11" font-weight="700" fill="#818CF8" text-anchor="start" letter-spacing="2">2FA CODE OR RECOVERY CODE</text>
+<text x="94.0" y="182.0" font-size="20" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">482 913</text>
+<circle cx="56" cy="236" r="18" fill="#0B1226" stroke="#C084FC" stroke-width="2"/>
+<g fill="none" stroke="#C084FC" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(47 227) scale(0.75)" fill="#C084FC" stroke="none" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></g>
+<text x="94.0" y="227.0" font-size="11" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">DISCORD APPROVAL, IF ENABLED</text>
+<text x="94.0" y="252.0" font-size="20" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">Approve  ·  Deny</text>
+<circle cx="56" cy="306" r="18" fill="#0B1226" stroke="#34D399" stroke-width="2"/>
+<g fill="none" stroke="#34D399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M49 306 L54 311 L64 300"/></g>
+<text x="94.0" y="297.0" font-size="11" font-weight="700" fill="#34D399" text-anchor="start" letter-spacing="2">AUTHORIZED</text>
+<text x="94.0" y="322.0" font-size="20" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">→ lobby</text>
+</g>
+<rect x="80.0" y="550.0" width="345.0" height="128.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="106.0" y="604" font-size="30" font-weight="800" fill="url(#accent)">Argon2id</text>
+<text x="106.0" y="634.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">default password hashing; BCrypt-2A,</text>
+<text x="106.0" y="655.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">SCrypt and PBKDF2 selectable</text>
+<rect x="445.0" y="550.0" width="345.0" height="128.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="471.0" y="604" font-size="30" font-weight="800" fill="url(#accent)">4 databases</text>
+<text x="471.0" y="634.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">SQLite, MySQL, MariaDB and PostgreSQL</text>
+<text x="471.0" y="655.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">through HikariCP</text>
+<rect x="810.0" y="550.0" width="345.0" height="128.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="836.0" y="604" font-size="30" font-weight="800" fill="url(#accent)">5 importers</text>
+<text x="836.0" y="634.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">AuthMe, FastLogin, LoginTo, NavAuth and</text>
+<text x="836.0" y="655.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">LibreLogin databases</text>
+<rect x="1175.0" y="550.0" width="345.0" height="128.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="1201.0" y="604" font-size="24" font-weight="800" fill="url(#accent)">No runtime downloads</text>
+<text x="1201.0" y="634.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">libraries are shaded in the jar and</text>
+<text x="1201.0" y="655.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">relocated</text>
+<rect x="80" y="755" width="28" height="3" rx="1.5" fill="#22D3EE"/>
+<text x="120.0" y="763.0" font-size="13" font-weight="700" fill="#22D3EE" text-anchor="start" letter-spacing="3">FEATURES</text>
+<text x="80.0" y="810.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">What it does</text>
+<rect x="80.0" y="840.0" width="708.0" height="404.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(108.0 864.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#22D3EE" fill-opacity="0.12" stroke="#22D3EE" stroke-opacity="0.4"/><g fill="none" stroke="#22D3EE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="22" r="6"/><path d="M23 22 H33 M30 22 V27 M33 22 V26"/></g></g>
+<text x="168.0" y="893.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Accounts and passwords</text>
+<text x="108.0" y="942.0" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">Argon2id</text>
+<text x="258.0" y="942.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Default hash; BCrypt-2A, SCrypt and PBKDF2 selectable. Old and</text>
+<text x="258.0" y="964.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">imported hashes are rehashed on the next login.</text>
+<line x1="108.0" y1="989.9" x2="760.0" y2="989.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1011.9" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">Forbidden list</text>
+<text x="258.0" y="1011.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Downloaded list of common passwords, checked whenever a password is</text>
+<text x="258.0" y="1034.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">set.</text>
+<line x1="108.0" y1="1059.8" x2="760.0" y2="1059.8" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1081.8" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">Rate limits</text>
+<text x="258.0" y="1081.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Wrong passwords limited per player and per IP, checked before</text>
+<text x="258.0" y="1104.7" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">verification.</text>
+<line x1="108.0" y1="1129.6" x2="760.0" y2="1129.6" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1151.6" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">Sessions</text>
+<text x="258.0" y="1151.6" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Rejoin from the same IP without the password, 12 hours by default.</text>
+<line x1="108.0" y1="1176.6" x2="760.0" y2="1176.6" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1198.6" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">Boss bar</text>
+<text x="258.0" y="1198.6" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Optional countdown of the time left to log in.</text>
+<rect x="812.0" y="840.0" width="708.0" height="404.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(840.0 864.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#FBBF24" fill-opacity="0.12" stroke="#FBBF24" stroke-opacity="0.4"/><g fill="none" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 30 L13 16 L19 22 L22 14 L25 22 L31 16 L33 30 Z"/></g></g>
+<text x="900.0" y="893.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Premium autologin</text>
+<text x="840.0" y="942.0" font-size="15" font-weight="700" fill="#FBBF24" text-anchor="start">Autologin</text>
+<text x="990.0" y="942.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">/premium &lt;password&gt; switches a paid account to passwordless joins.</text>
+<line x1="840.0" y1="966.9" x2="1492.0" y2="966.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="988.9" font-size="15" font-weight="700" fill="#FBBF24" text-anchor="start">Name lock</text>
+<text x="990.0" y="988.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">A registered name cannot be taken with different letter case.</text>
+<line x1="840.0" y1="1013.9" x2="1492.0" y2="1013.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="1035.9" font-size="15" font-weight="700" fill="#FBBF24" text-anchor="start">Conflicts</text>
+<text x="990.0" y="1035.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">BLOCK, USE_OFFLINE or OVERWRITE when an offline and a premium</text>
+<text x="990.0" y="1058.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">account claim one name.</text>
+<line x1="840.0" y1="1083.8" x2="1492.0" y2="1083.8" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="1105.8" font-size="15" font-weight="700" fill="#FBBF24" text-anchor="start">Bedrock</text>
+<text x="990.0" y="1105.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Floodgate players are authorized automatically.</text>
+<rect x="80.0" y="1268.0" width="708.0" height="264.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(108.0 1292.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#818CF8" fill-opacity="0.12" stroke="#818CF8" stroke-opacity="0.4"/><g fill="none" stroke="#818CF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="22" cy="22" r="10"/><path d="M22 16 V22 L26 25"/></g></g>
+<text x="168.0" y="1321.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Two-factor authentication</text>
+<text x="108.0" y="1370.0" font-size="15" font-weight="700" fill="#818CF8" text-anchor="start">TOTP</text>
+<text x="258.0" y="1370.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Any authenticator app: /2fa, scan, then /2fa confirm &lt;code&gt;.</text>
+<line x1="108.0" y1="1394.9" x2="760.0" y2="1394.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1416.9" font-size="15" font-weight="700" fill="#818CF8" text-anchor="start">QR map</text>
+<text x="258.0" y="1416.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">QR code on an in-game map for 1.14+ clients; the secret key in chat</text>
+<text x="258.0" y="1439.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">otherwise.</text>
+<line x1="108.0" y1="1464.8" x2="760.0" y2="1464.8" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1486.8" font-size="15" font-weight="700" fill="#818CF8" text-anchor="start">Recovery codes</text>
+<text x="258.0" y="1486.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">10 single-use codes, stored hashed, replaced with /2fa codes.</text>
+<rect x="812.0" y="1268.0" width="708.0" height="264.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(840.0 1292.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#C084FC" fill-opacity="0.12" stroke="#C084FC" stroke-opacity="0.4"/><g fill="none" stroke="#C084FC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="13" width="22" height="18" rx="3"/><path d="M11 18 H33 M15 24 H25 M15 27 H21"/></g></g>
+<text x="900.0" y="1321.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Login dialogs</text>
+<text x="840.0" y="1370.0" font-size="15" font-weight="700" fill="#C084FC" text-anchor="start">Java 1.21.6+</text>
+<text x="990.0" y="1370.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Login, registration, 2FA, email and password-reset windows.</text>
+<line x1="840.0" y1="1394.9" x2="1492.0" y2="1394.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="1416.9" font-size="15" font-weight="700" fill="#C084FC" text-anchor="start">Bedrock forms</text>
+<text x="990.0" y="1416.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">The same steps for Geyser players without Floodgate.</text>
+<line x1="840.0" y1="1441.9" x2="1492.0" y2="1441.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="1463.9" font-size="15" font-weight="700" fill="#C084FC" text-anchor="start">Fallback</text>
+<text x="990.0" y="1463.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Off by default; chat commands keep working on every client.</text>
+<rect x="80.0" y="1556.0" width="708.0" height="311.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(108.0 1580.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#34D399" fill-opacity="0.12" stroke="#34D399" stroke-opacity="0.4"/><g fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="14" width="22" height="16" rx="3"/><path d="M12 16 L22 23 L32 16"/></g></g>
+<text x="168.0" y="1609.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Email recovery</text>
+<text x="108.0" y="1658.0" font-size="15" font-weight="700" fill="#34D399" text-anchor="start">Reset codes</text>
+<text x="258.0" y="1658.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">/email set and verify add an address; /email reset sends a reset</text>
+<text x="258.0" y="1680.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">code.</text>
+<line x1="108.0" y1="1705.9" x2="760.0" y2="1705.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1727.9" font-size="15" font-weight="700" fill="#34D399" text-anchor="start">Required email</text>
+<text x="258.0" y="1727.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Optional verified address before playing, with an account limit per</text>
+<text x="258.0" y="1750.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">address.</text>
+<line x1="108.0" y1="1775.8" x2="760.0" y2="1775.8" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="1797.8" font-size="15" font-weight="700" fill="#34D399" text-anchor="start">Blocked domains</text>
+<text x="258.0" y="1797.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Local list plus an optional HTTPS list, subdomains included.</text>
+<rect x="812.0" y="1556.0" width="708.0" height="311.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(840.0 1580.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#7C8CFF" fill-opacity="0.12" stroke="#7C8CFF" stroke-opacity="0.4"/><path transform="translate(10 10)" fill="#7C8CFF" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></g>
+<text x="900.0" y="1609.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Discord</text>
+<text x="840.0" y="1658.0" font-size="15" font-weight="700" fill="#7C8CFF" text-anchor="start">Linking</text>
+<text x="990.0" y="1658.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">/auth link pairs one Minecraft account with one Discord account.</text>
+<line x1="840.0" y1="1682.9" x2="1492.0" y2="1682.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="1704.9" font-size="15" font-weight="700" fill="#7C8CFF" text-anchor="start">Approval</text>
+<text x="990.0" y="1704.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Every login waits for Approve or Deny in a direct message.</text>
+<line x1="840.0" y1="1729.9" x2="1492.0" y2="1729.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="1751.9" font-size="15" font-weight="700" fill="#7C8CFF" text-anchor="start">Alerts</text>
+<text x="990.0" y="1751.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">A message at each login, with a Not me button that ends the</text>
+<text x="990.0" y="1774.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">session.</text>
+<line x1="840.0" y1="1799.8" x2="1492.0" y2="1799.8" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="1821.8" font-size="15" font-weight="700" fill="#7C8CFF" text-anchor="start">Staff webhook</text>
+<text x="990.0" y="1821.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Lockouts, denied logins and Not me reports in a staff channel.</text>
+<rect x="80.0" y="1891.0" width="708.0" height="357.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(108.0 1915.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#22D3EE" fill-opacity="0.12" stroke="#22D3EE" stroke-opacity="0.4"/><g fill="none" stroke="#22D3EE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="22" r="3.5"/><circle cx="30" cy="14" r="3.5"/><circle cx="30" cy="30" r="3.5"/><path d="M17 20.5 L27 15.5 M17 23.5 L27 28.5"/></g></g>
+<text x="168.0" y="1944.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Several proxies</text>
+<text x="108.0" y="1993.0" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">Redis Pub/Sub</text>
+<text x="258.0" y="1993.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Cache invalidations and player presence shared between proxies.</text>
+<line x1="108.0" y1="2017.9" x2="760.0" y2="2017.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="2039.9" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">One session</text>
+<text x="258.0" y="2039.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Logging in on one proxy disconnects an older session on another.</text>
+<line x1="108.0" y1="2064.9" x2="760.0" y2="2064.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="108.0" y="2086.9" font-size="15" font-weight="700" fill="#22D3EE" text-anchor="start">Bot relay</text>
+<text x="258.0" y="2086.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">One proxy runs the Discord bot; the others relay through Redis.</text>
+<rect x="812.0" y="1891.0" width="708.0" height="357.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(840.0 1915.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#818CF8" fill-opacity="0.12" stroke="#818CF8" stroke-opacity="0.4"/><g fill="none" stroke="#818CF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="22" cy="14" rx="9" ry="3.5"/><path d="M13 14 V30 C13 32 17 33.5 22 33.5 C27 33.5 31 32 31 30 V14 M13 22 C13 24 17 25.5 22 25.5 C27 25.5 31 24 31 22"/></g></g>
+<text x="900.0" y="1944.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Storage and privacy</text>
+<text x="840.0" y="1993.0" font-size="15" font-weight="700" fill="#818CF8" text-anchor="start">Databases</text>
+<text x="990.0" y="1993.0" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">SQLite, MySQL, MariaDB or PostgreSQL via HikariCP, with an</text>
+<text x="990.0" y="2015.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">in-memory cache.</text>
+<line x1="840.0" y1="2040.9" x2="1492.0" y2="2040.9" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="2062.9" font-size="15" font-weight="700" fill="#818CF8" text-anchor="start">Fail-closed</text>
+<text x="990.0" y="2062.9" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">Logins are refused after 3 database failures until a probe</text>
+<text x="990.0" y="2085.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">succeeds.</text>
+<line x1="840.0" y1="2110.8" x2="1492.0" y2="2110.8" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="2132.8" font-size="15" font-weight="700" fill="#818CF8" text-anchor="start">Hashed IPs</text>
+<text x="990.0" y="2132.8" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">IP addresses stored plain or as HMAC-SHA256.</text>
+<line x1="840.0" y1="2157.7" x2="1492.0" y2="2157.7" stroke="#FFFFFF" stroke-opacity="0.06"/>
+<text x="840.0" y="2179.7" font-size="15" font-weight="700" fill="#818CF8" text-anchor="start">Forget</text>
+<text x="990.0" y="2179.7" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">user forget erases an account, its login history and its archived</text>
+<text x="990.0" y="2202.6" font-size="15.5" font-weight="400" fill="#CBD5E1" text-anchor="start">copy.</text>
+<rect x="80" y="2325" width="28" height="3" rx="1.5" fill="#818CF8"/>
+<text x="120.0" y="2333.0" font-size="13" font-weight="700" fill="#818CF8" text-anchor="start" letter-spacing="3">LOGIN FLOW</text>
+<text x="80.0" y="2380.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">From join to lobby</text>
+<rect x="80.0" y="2410.0" width="1440.0" height="470.0" rx="18" fill="#070B16" fill-opacity="0.5" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<rect x="116" y="2574" width="228" height="86" rx="14" fill="#94A3B8" fill-opacity="0.08" stroke="#94A3B8" stroke-opacity="0.16"/>
+<rect x="116" y="2574" width="4" height="86" rx="2" fill="#94A3B8"/>
+<text x="136.0" y="2610.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Player joins</text>
+<text x="136.0" y="2636.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">limbo server or Paper spawn</text>
+<rect x="401" y="2454" width="228" height="86" rx="14" fill="#FBBF24" fill-opacity="0.08" stroke="#FBBF24" stroke-opacity="0.16"/>
+<rect x="401" y="2454" width="4" height="86" rx="2" fill="#FBBF24"/>
+<text x="421.0" y="2490.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Premium account</text>
+<text x="421.0" y="2516.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">Mojang session verified</text>
+<rect x="401" y="2574" width="228" height="86" rx="14" fill="#22D3EE" fill-opacity="0.08" stroke="#22D3EE" stroke-opacity="0.16"/>
+<rect x="401" y="2574" width="4" height="86" rx="2" fill="#22D3EE"/>
+<text x="421.0" y="2610.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Remembered session</text>
+<text x="421.0" y="2636.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">same IP, not expired</text>
+<rect x="401" y="2694" width="228" height="86" rx="14" fill="#22D3EE" fill-opacity="0.08" stroke="#22D3EE" stroke-opacity="0.16"/>
+<rect x="401" y="2694" width="4" height="86" rx="2" fill="#22D3EE"/>
+<text x="421.0" y="2730.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Password</text>
+<text x="421.0" y="2756.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">/login, /register, dialog</text>
+<rect x="686" y="2694" width="228" height="86" rx="14" fill="#818CF8" fill-opacity="0.08" stroke="#818CF8" stroke-opacity="0.55" stroke-dasharray="6 5"/>
+<text x="706.0" y="2730.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Second factor</text>
+<text x="706.0" y="2756.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">TOTP, recovery, Discord</text>
+<rect x="971" y="2694" width="228" height="86" rx="14" fill="#C084FC" fill-opacity="0.08" stroke="#C084FC" stroke-opacity="0.55" stroke-dasharray="6 5"/>
+<text x="991.0" y="2730.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Required steps</text>
+<text x="991.0" y="2756.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">verified email, Discord link</text>
+<rect x="1256" y="2574" width="228" height="86" rx="14" fill="#34D399" fill-opacity="0.08" stroke="#34D399" stroke-opacity="0.16"/>
+<rect x="1256" y="2574" width="4" height="86" rx="2" fill="#34D399"/>
+<text x="1276.0" y="2610.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Lobby</text>
+<text x="1276.0" y="2636.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">authorized</text>
+<path d="M344 2604 C374 2604 361 2497 395 2497" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M344 2617 H395" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M344 2630 C374 2630 361 2737 395 2737" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M629 2497 H1370.0 V2568" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M629 2617 H1250" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M629 2737 H680" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M914 2737 H965" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<path d="M1199 2737 C1229 2737 1216 2634 1250 2634" stroke="#94A3B8" stroke-opacity="0.7" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+<text x="116.0" y="2826.0" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">Dashed boxes apply only when enabled: TOTP or Discord approval on the account, mail.require-email or discord.require-link in the config. A remembered session is used only when none of them is</text>
+<text x="116.0" y="2848.5" font-size="14.5" font-weight="400" fill="#94A3B8" text-anchor="start">pending; premium and Bedrock players skip the required steps.</text>
+<rect x="80" y="2957" width="28" height="3" rx="1.5" fill="#34D399"/>
+<text x="120.0" y="2965.0" font-size="13" font-weight="700" fill="#34D399" text-anchor="start" letter-spacing="3">COMPATIBILITY</text>
+<text x="80.0" y="3012.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">Where it runs</text>
+<rect x="80.0" y="3042.0" width="1440.0" height="485.0" rx="14" fill="#070B16" fill-opacity="0.45" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<path d="M80 3092 V3056 Q80 3042 94 3042 H1506 Q1520 3042 1520 3056 V3092 Z" fill="#34D399" fill-opacity="0.10"/>
+<text x="100.0" y="3073.0" font-size="12" font-weight="700" fill="#34D399" text-anchor="start" letter-spacing="2">PLATFORM</text>
+<text x="300.0" y="3073.0" font-size="12" font-weight="700" fill="#34D399" text-anchor="start" letter-spacing="2">VERSIONS</text>
+<text x="600.0" y="3073.0" font-size="12" font-weight="700" fill="#34D399" text-anchor="start" letter-spacing="2">TECHNICAL DETAILS</text>
+<line x1="96" y1="3092.0" x2="1504" y2="3092.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3122.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">Velocity</text>
+<text x="300.0" y="3122.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">3.x, 4.x</text>
+<text x="600.0" y="3122.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Runs on the proxy only: limbo and lobby routing, Redis sync across proxies, Floodgate and LuckPerms hooks. PacketEvents is</text>
+<text x="600.0" y="3144.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">optional and enables 2FA maps and login dialogs.</text>
+<line x1="96" y1="3167.0" x2="1504" y2="3167.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3197.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">Paper</text>
+<text x="300.0" y="3197.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">1.13.2 – 26.3</text>
+<text x="600.0" y="3197.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Standalone server with PacketEvents: movement, chat, commands and interactions are blocked until login; optional limbo world;</text>
+<text x="600.0" y="3219.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">2FA maps and dialogs.</text>
+<line x1="96" y1="3242.0" x2="1504" y2="3242.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3272.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">Clients</text>
+<text x="300.0" y="3272.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">1.7 – 26.3</text>
+<text x="600.0" y="3272.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Chat commands on every version; 2FA maps on 1.14+, login dialogs on 1.21.6+.</text>
+<line x1="96" y1="3294.5" x2="1504" y2="3294.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3324.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">Bedrock</text>
+<text x="300.0" y="3324.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Floodgate 2.2.5+</text>
+<text x="600.0" y="3324.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Floodgate players are authorized automatically; Geyser players without Floodgate get the dialogs as Bedrock forms.</text>
+<line x1="96" y1="3347.0" x2="1504" y2="3347.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3377.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">Databases</text>
+<text x="300.0" y="3377.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">SQLite, MySQL, MariaDB, PostgreSQL</text>
+<text x="600.0" y="3377.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">HikariCP pool with an in-memory account cache; the schema is created and upgraded on start.</text>
+<line x1="96" y1="3399.5" x2="1504" y2="3399.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3429.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">Redis</text>
+<text x="300.0" y="3429.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Optional</text>
+<text x="600.0" y="3429.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Lettuce, an asynchronous client on Netty: Redis calls never block the server thread. Pub/Sub carries cache invalidations,</text>
+<text x="600.0" y="3452.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">player presence and the Discord relay.</text>
+<line x1="96" y1="3474.5" x2="1504" y2="3474.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3504.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">Java</text>
+<text x="300.0" y="3504.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">17 or newer</text>
+<text x="600.0" y="3504.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Java 17 bytecode, tested on JDK 17 and 25; building from source needs JDK 25.</text>
+<rect x="80" y="3604.0" width="28" height="3" rx="1.5" fill="#C084FC"/>
+<text x="120.0" y="3612.0" font-size="13" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="3">COMMANDS</text>
+<text x="80.0" y="3659.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">Players and staff</text>
+<text x="80.0" y="3693.0" font-size="16" font-weight="400" fill="#94A3B8" text-anchor="start">No permission is granted by default: give each one to the groups that need it.</text>
+<text x="80.0" y="3745.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Player commands</text>
+<rect x="80.0" y="3765.0" width="1440.0" height="702.5" rx="14" fill="#070B16" fill-opacity="0.45" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<path d="M80 3815.0 V3779.0 Q80 3765.0 94 3765.0 H1506 Q1520 3765.0 1520 3779.0 V3815.0 Z" fill="#C084FC" fill-opacity="0.10"/>
+<text x="100.0" y="3796.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">COMMAND</text>
+<text x="305.0" y="3796.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">ALIAS</text>
+<text x="435.0" y="3796.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">SYNTAX / SUBCOMMANDS</text>
+<text x="855.0" y="3796.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">PERMISSION</text>
+<text x="1185.0" y="3796.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">DESCRIPTION</text>
+<line x1="96" y1="3815.0" x2="1504" y2="3815.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3845.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/login</text>
+<text x="305.0" y="3845.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">/l</text>
+<text x="435.0" y="3845.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;password&gt; [2fa_code]</text>
+<text x="855.0" y="3845.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.login</text>
+<text x="1185.0" y="3845.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Log in to a registered account.</text>
+<line x1="96" y1="3867.5" x2="1504" y2="3867.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3897.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/register</text>
+<text x="305.0" y="3897.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">/reg</text>
+<text x="435.0" y="3897.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;password&gt; &lt;passwordRepeat&gt;</text>
+<text x="855.0" y="3897.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.register</text>
+<text x="1185.0" y="3897.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Create an account; the repeat is skipped</text>
+<text x="1185.0" y="3920.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">when confirmation is off.</text>
+<line x1="96" y1="3942.5" x2="1504" y2="3942.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="3972.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/changepassword</text>
+<text x="305.0" y="3972.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">/changepass</text>
+<text x="435.0" y="3972.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;oldPassword&gt; &lt;newPassword&gt;</text>
+<text x="855.0" y="3972.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.changepassword</text>
+<text x="1185.0" y="3972.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Change the password.</text>
+<line x1="96" y1="3995.0" x2="1504" y2="3995.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4025.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/unregister</text>
+<text x="305.0" y="4025.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4025.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;password&gt;</text>
+<text x="855.0" y="4025.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.unregister</text>
+<text x="1185.0" y="4025.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Delete your own account, when</text>
+<text x="1185.0" y="4047.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">allow-player-unregister is on.</text>
+<line x1="96" y1="4070.0" x2="1504" y2="4070.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4100.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/premium</text>
+<text x="305.0" y="4100.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4100.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;password&gt; then confirm</text>
+<text x="855.0" y="4100.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.premium</text>
+<text x="1185.0" y="4100.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Switch to premium autologin.</text>
+<line x1="96" y1="4122.5" x2="1504" y2="4122.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4152.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/cracked</text>
+<text x="305.0" y="4152.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4152.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">[password] [passwordRepeat]</text>
+<text x="855.0" y="4152.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.cracked</text>
+<text x="1185.0" y="4152.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Back to password login; sets a password if</text>
+<text x="1185.0" y="4175.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">there is none.</text>
+<line x1="96" y1="4197.5" x2="1504" y2="4197.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4227.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/2fa</text>
+<text x="305.0" y="4227.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">/totp</text>
+<text x="435.0" y="4227.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">confirm &lt;code&gt; · codes &lt;password&gt; · disable</text>
+<text x="435.0" y="4248.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;password&gt;</text>
+<text x="855.0" y="4227.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.2fa</text>
+<text x="1185.0" y="4227.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Set up TOTP, replace recovery codes or turn</text>
+<text x="1185.0" y="4250.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">2FA off.</text>
+<line x1="96" y1="4272.5" x2="1504" y2="4272.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4302.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/email</text>
+<text x="305.0" y="4302.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4302.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">set &lt;address&gt; [password] · verify &lt;code&gt; ·</text>
+<text x="435.0" y="4323.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">reset · reset confirm &lt;code&gt; &lt;password&gt;</text>
+<text x="435.0" y="4344.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;passwordRepeat&gt;</text>
+<text x="855.0" y="4302.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.email</text>
+<text x="1185.0" y="4302.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Recovery address and password reset by</text>
+<text x="1185.0" y="4325.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">email.</text>
+<line x1="96" y1="4370.0" x2="1504" y2="4370.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4400.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">/auth</text>
+<text x="305.0" y="4400.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4400.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">link · unlink &lt;password&gt; · 2fa &lt;on|off&gt;</text>
+<text x="435.0" y="4421.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;password&gt; · alerts &lt;on|off&gt; · reset · reset</text>
+<text x="435.0" y="4442.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">confirm</text>
+<text x="855.0" y="4400.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.command.auth</text>
+<text x="1185.0" y="4400.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Discord link, login approval, alerts and</text>
+<text x="1185.0" y="4422.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">reset codes.</text>
+<text x="80.0" y="4529.5" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Staff commands</text>
+<text x="250.0" y="4529.5" font-size="16" font-weight="600" fill="#C084FC" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">/librelogin &lt;subcommand&gt;</text>
+<rect x="80.0" y="4549.5" width="1440.0" height="1242.5" rx="14" fill="#070B16" fill-opacity="0.45" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<path d="M80 4599.5 V4563.5 Q80 4549.5 94 4549.5 H1506 Q1520 4549.5 1520 4563.5 V4599.5 Z" fill="#C084FC" fill-opacity="0.10"/>
+<text x="100.0" y="4580.5" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">SUBCOMMAND</text>
+<text x="305.0" y="4580.5" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">ALIAS</text>
+<text x="435.0" y="4580.5" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">ARGUMENTS</text>
+<text x="855.0" y="4580.5" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">PERMISSION</text>
+<text x="1185.0" y="4580.5" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">DESCRIPTION</text>
+<line x1="96" y1="4599.5" x2="1504" y2="4599.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4629.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">about</text>
+<text x="305.0" y="4629.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4629.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="855.0" y="4629.5" font-size="15" font-weight="400" fill="#FCD34D" text-anchor="start">—</text>
+<text x="1185.0" y="4629.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Version, authors and repository.</text>
+<line x1="96" y1="4652.0" x2="1504" y2="4652.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4682.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">health</text>
+<text x="305.0" y="4682.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4682.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="855.0" y="4682.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.health</text>
+<text x="1185.0" y="4682.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Platform and database diagnostics.</text>
+<line x1="96" y1="4704.5" x2="1504" y2="4704.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4734.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">dump</text>
+<text x="305.0" y="4734.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4734.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="855.0" y="4734.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.dump</text>
+<text x="1185.0" y="4734.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Diagnostic JSON dump.</text>
+<line x1="96" y1="4757.0" x2="1504" y2="4757.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4787.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">reload</text>
+<text x="305.0" y="4787.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4787.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">[config|configuration|messages]</text>
+<text x="855.0" y="4787.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.reload</text>
+<text x="1185.0" y="4787.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Reload config.conf and/or messages.conf.</text>
+<line x1="96" y1="4809.5" x2="1504" y2="4809.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4839.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">email test</text>
+<text x="305.0" y="4839.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4839.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;address&gt;</text>
+<text x="855.0" y="4839.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.email.test</text>
+<text x="1185.0" y="4839.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Send an SMTP test email.</text>
+<line x1="96" y1="4862.0" x2="1504" y2="4862.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4892.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user info</text>
+<text x="305.0" y="4892.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4892.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="4892.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.info</text>
+<text x="1185.0" y="4892.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Account details, recovery codes left,</text>
+<text x="1185.0" y="4914.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Discord ID.</text>
+<line x1="96" y1="4937.0" x2="1504" y2="4937.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="4967.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user history</text>
+<text x="305.0" y="4967.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="4967.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="4967.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.history</text>
+<text x="1185.0" y="4967.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Last logins with date, type and IP.</text>
+<line x1="96" y1="4989.5" x2="1504" y2="4989.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5019.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user alts</text>
+<text x="305.0" y="5019.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5019.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5019.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.alts</text>
+<text x="1185.0" y="5019.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Accounts sharing the same IP or IP hash.</text>
+<line x1="96" y1="5042.0" x2="1504" y2="5042.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5072.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user migrate</text>
+<text x="305.0" y="5072.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5072.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt; &lt;newName&gt;</text>
+<text x="855.0" y="5072.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.migrate</text>
+<text x="1185.0" y="5072.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Move an account to a new name.</text>
+<line x1="96" y1="5094.5" x2="1504" y2="5094.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5124.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user register</text>
+<text x="305.0" y="5124.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5124.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt; &lt;password&gt;</text>
+<text x="855.0" y="5124.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.register</text>
+<text x="1185.0" y="5124.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Create a registered account.</text>
+<line x1="96" y1="5147.0" x2="1504" y2="5147.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5177.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user login</text>
+<text x="305.0" y="5177.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5177.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5177.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.login</text>
+<text x="1185.0" y="5177.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Authorize an online player.</text>
+<line x1="96" y1="5199.5" x2="1504" y2="5199.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5229.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user setpassword</text>
+<text x="305.0" y="5229.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5229.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt; &lt;newPassword&gt;</text>
+<text x="855.0" y="5229.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.setpassword</text>
+<text x="1185.0" y="5229.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Change a password; unlocks imported</text>
+<text x="1185.0" y="5252.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">accounts.</text>
+<line x1="96" y1="5274.5" x2="1504" y2="5274.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5304.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user setemail</text>
+<text x="305.0" y="5304.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5304.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt; &lt;email&gt;</text>
+<text x="855.0" y="5304.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.setemail</text>
+<text x="1185.0" y="5304.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Set the recovery email.</text>
+<line x1="96" y1="5327.0" x2="1504" y2="5327.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5357.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user removeemail</text>
+<text x="305.0" y="5357.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5357.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5357.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.removeemail</text>
+<text x="1185.0" y="5357.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Clear the recovery email.</text>
+<line x1="96" y1="5379.5" x2="1504" y2="5379.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5409.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user premium</text>
+<text x="305.0" y="5409.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5409.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5409.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.premium</text>
+<text x="1185.0" y="5409.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Switch an account to premium autologin.</text>
+<line x1="96" y1="5432.0" x2="1504" y2="5432.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5462.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user cracked</text>
+<text x="305.0" y="5462.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5462.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5462.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.cracked</text>
+<text x="1185.0" y="5462.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Switch an account back to password login.</text>
+<line x1="96" y1="5484.5" x2="1504" y2="5484.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5514.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user remove2fa</text>
+<text x="305.0" y="5514.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5514.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5514.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.remove2fa</text>
+<text x="1185.0" y="5514.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Remove TOTP and recovery codes.</text>
+<line x1="96" y1="5537.0" x2="1504" y2="5537.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5567.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user discord</text>
+<text x="305.0" y="5567.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5567.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt; [unlink]</text>
+<text x="855.0" y="5567.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.discord</text>
+<text x="1185.0" y="5567.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Show or remove the Discord link.</text>
+<line x1="96" y1="5589.5" x2="1504" y2="5589.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5619.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user unregister</text>
+<text x="305.0" y="5619.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5619.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5619.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.unregister</text>
+<text x="1185.0" y="5619.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Remove password, 2FA, premium and Discord</text>
+<text x="1185.0" y="5642.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">link; keep the account.</text>
+<line x1="96" y1="5664.5" x2="1504" y2="5664.5" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5694.5" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user delete</text>
+<text x="305.0" y="5694.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5694.5" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5694.5" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.delete</text>
+<text x="1185.0" y="5694.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Delete the account record.</text>
+<line x1="96" y1="5717.0" x2="1504" y2="5717.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5747.0" font-size="15" font-weight="600" fill="#F8FAFC" text-anchor="start">user forget</text>
+<text x="305.0" y="5747.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">—</text>
+<text x="435.0" y="5747.0" font-size="14" font-weight="400" fill="#CBD5E1" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">&lt;name&gt;</text>
+<text x="855.0" y="5747.0" font-size="14" font-weight="400" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.admin.user.forget</text>
+<text x="1185.0" y="5747.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Disconnect and erase all data, history</text>
+<text x="1185.0" y="5769.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">included.</text>
+<text x="80.0" y="5854.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Other permissions</text>
+<rect x="80.0" y="5874.0" width="1440.0" height="275.0" rx="14" fill="#070B16" fill-opacity="0.45" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<path d="M80 5924.0 V5888.0 Q80 5874.0 94 5874.0 H1506 Q1520 5874.0 1520 5888.0 V5924.0 Z" fill="#C084FC" fill-opacity="0.10"/>
+<text x="100.0" y="5905.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">PERMISSION</text>
+<text x="855.0" y="5905.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">PLATFORM</text>
+<text x="1185.0" y="5905.0" font-size="12" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="2">DESCRIPTION</text>
+<line x1="96" y1="5924.0" x2="1504" y2="5924.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="5954.0" font-size="14" font-weight="600" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.bypass.email</text>
+<text x="855.0" y="5954.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Paper, Velocity</text>
+<text x="1185.0" y="5954.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Skips the verified email required by</text>
+<text x="1185.0" y="5976.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">mail.require-email.</text>
+<line x1="96" y1="5999.0" x2="1504" y2="5999.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="6029.0" font-size="14" font-weight="600" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.bypass.discord</text>
+<text x="855.0" y="6029.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Paper, Velocity</text>
+<text x="1185.0" y="6029.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Skips the linked Discord account required</text>
+<text x="1185.0" y="6051.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">by discord.require-link.</text>
+<line x1="96" y1="6074.0" x2="1504" y2="6074.0" stroke="#FFFFFF" stroke-opacity="0.07"/>
+<text x="100.0" y="6104.0" font-size="14" font-weight="600" fill="#FCD34D" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">librelogin.limbo.access</text>
+<text x="855.0" y="6104.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Paper</text>
+<text x="1185.0" y="6104.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Lets an authorized player teleport into the</text>
+<text x="1185.0" y="6126.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">limbo world, which is blocked otherwise.</text>
+<rect x="80" y="6226.0" width="28" height="3" rx="1.5" fill="#FBBF24"/>
+<text x="120.0" y="6234.0" font-size="13" font-weight="700" fill="#FBBF24" text-anchor="start" letter-spacing="3">MIGRATION AND API</text>
+<text x="80.0" y="6281.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">Import your players, extend with the API</text>
+<rect x="80.0" y="6311.0" width="640.0" height="540.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="108.0" y="6359.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Import from</text>
+<text x="108" y="6409.0" font-size="16" font-weight="600" fill="#F8FAFC">AuthMeReloaded<tspan dx="10" font-size="13" font-weight="700" fill="#FBBF24" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">v6.0.1+</tspan></text>
+<text x="692.0" y="6409.0" font-size="13" font-weight="600" fill="#94A3B8" text-anchor="end">SQLite · MySQL · PostgreSQL</text>
+<text x="108.0" y="6434.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">accounts and password hashes</text>
+<text x="108" y="6479.0" font-size="16" font-weight="600" fill="#F8FAFC">FastLogin<tspan dx="10" font-size="13" font-weight="700" fill="#FBBF24" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">v1.12+</tspan></text>
+<text x="692.0" y="6479.0" font-size="13" font-weight="600" fill="#94A3B8" text-anchor="end">SQLite · MySQL</text>
+<text x="108.0" y="6504.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">premium flags</text>
+<text x="108" y="6549.0" font-size="16" font-weight="600" fill="#F8FAFC">LoginTo<tspan dx="10" font-size="13" font-weight="700" fill="#FBBF24" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">v4.1.0+</tspan></text>
+<text x="692.0" y="6549.0" font-size="13" font-weight="600" fill="#94A3B8" text-anchor="end">SQLite · MySQL</text>
+<text x="108.0" y="6574.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">accounts, dates and hashes</text>
+<text x="108" y="6619.0" font-size="16" font-weight="600" fill="#F8FAFC">NavAuth<tspan dx="10" font-size="13" font-weight="700" fill="#FBBF24" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">v0.3.0+</tspan></text>
+<text x="692.0" y="6619.0" font-size="13" font-weight="600" fill="#94A3B8" text-anchor="end">SQLite · MySQL · PostgreSQL</text>
+<text x="108.0" y="6644.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">accounts, premium, hashes, 2FA, last IP</text>
+<text x="108" y="6689.0" font-size="16" font-weight="600" fill="#F8FAFC">LibreLogin / LibreLoginProd<tspan dx="10" font-size="13" font-weight="700" fill="#FBBF24" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace">latest</tspan></text>
+<text x="692.0" y="6689.0" font-size="13" font-weight="600" fill="#94A3B8" text-anchor="end">SQLite · MySQL · PostgreSQL</text>
+<text x="108.0" y="6714.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">everything, incl. recovery codes and Discord</text>
+<text x="108.0" y="6765.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">Set migration.type, fill in migration.old-database and restart. Accounts whose hash</text>
+<text x="108.0" y="6786.0" font-size="14" font-weight="400" fill="#94A3B8" text-anchor="start">cannot be verified are imported locked, with the name kept reserved.</text>
+<rect x="744.0" y="6311.0" width="776.0" height="540.0" rx="16" fill="#05080F" fill-opacity="0.8" stroke="#FFFFFF" stroke-opacity="0.12"/>
+<circle cx="770" cy="6337.0" r="6" fill="#F87171" fill-opacity="0.8"/>
+<circle cx="790" cy="6337.0" r="6" fill="#FBBF24" fill-opacity="0.8"/>
+<circle cx="810" cy="6337.0" r="6" fill="#34D399" fill-opacity="0.8"/>
+<text x="1496.0" y="6342.0" font-size="13" font-weight="600" fill="#94A3B8" text-anchor="end">JitPack · compileOnly</text>
+<text x="774.0" y="6393.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve"><tspan fill="#C084FC">compileOnly</tspan>(<tspan fill="#86EFAC">"com.github.samupro-dev.LibreLoginNext:API:0.26.5"</tspan>)</text>
+<text x="774.0" y="6421.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve"></text>
+<text x="774.0" y="6449.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve"><tspan fill="#C084FC">public void</tspan> <tspan fill="#67E8F9">hook</tspan>(LibreLoginPlugin&lt;?, ?&gt; plugin) {</text>
+<text x="774.0" y="6477.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">    <tspan fill="#C084FC">var</tspan> events = plugin.<tspan fill="#67E8F9">getEventProvider</tspan>();</text>
+<text x="774.0" y="6505.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">    <tspan fill="#C084FC">var</tspan> types = events.<tspan fill="#67E8F9">getTypes</tspan>();</text>
+<text x="774.0" y="6533.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve"></text>
+<text x="774.0" y="6561.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">    events.<tspan fill="#67E8F9">subscribe</tspan>(types.authenticated, event -&gt;</text>
+<text x="774.0" y="6589.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">        plugin.<tspan fill="#67E8F9">getLogger</tspan>().<tspan fill="#67E8F9">info</tspan>(</text>
+<text x="774.0" y="6617.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">            event.<tspan fill="#67E8F9">getUser</tspan>().<tspan fill="#67E8F9">getLastNickname</tspan>()</text>
+<text x="774.0" y="6645.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">            + <tspan fill="#86EFAC">" logged in via "</tspan> + event.<tspan fill="#67E8F9">getReason</tspan>()));</text>
+<text x="774.0" y="6673.0" font-size="14.5" font-weight="400" fill="#E2E8F0" text-anchor="start" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">}</text>
+<text x="774.0" y="6743.0" font-size="12" font-weight="700" fill="#FBBF24" text-anchor="start" letter-spacing="2.5">EVENTS</text>
+<text x="774.0" y="6773.0" font-size="14.5" font-weight="400" fill="#CBD5E1" text-anchor="start">authenticated · wrongPassword · passwordChange · premiumLoginSwitch · limboServerChoose ·</text>
+<text x="774.0" y="6794.8" font-size="14.5" font-weight="400" fill="#CBD5E1" text-anchor="start">lobbyServerChoose · discordLink</text>
+<rect x="80" y="6928.0" width="28" height="3" rx="1.5" fill="#22D3EE"/>
+<text x="120.0" y="6936.0" font-size="13" font-weight="700" fill="#22D3EE" text-anchor="start" letter-spacing="3">WHY LIBRELOGIN NEXT?</text>
+<text x="80.0" y="6983.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">What it does differently</text>
+<rect x="80.0" y="7013.0" width="464.0" height="224.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(108.0 7041.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#22D3EE" fill-opacity="0.12" stroke="#22D3EE" stroke-opacity="0.4"/><g fill="none" stroke="#22D3EE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12 L33 18 L22 24 L11 18 Z"/><path d="M11 23 L22 29 L33 23 M11 28 L22 34 L33 28"/></g></g>
+<text x="108.0" y="7121.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">One jar, two platforms</text>
+<text x="108.0" y="7153.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">The same build runs on Velocity 3.x and 4.x and on</text>
+<text x="108.0" y="7177.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">Paper from 1.13.2 to 26.3.</text>
+<rect x="568.0" y="7013.0" width="464.0" height="224.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(596.0 7041.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#34D399" fill-opacity="0.12" stroke="#34D399" stroke-opacity="0.4"/><g fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11 L32 15 V22 C32 28 27 32 22 34 C17 32 12 28 12 22 V15 Z"/><path d="M18 22 L21 25 L26 19"/></g></g>
+<text x="596.0" y="7121.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Fails closed</text>
+<text x="596.0" y="7153.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">If the database stops answering, new logins are</text>
+<text x="596.0" y="7177.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">refused until it is back.</text>
+<rect x="1056.0" y="7013.0" width="464.0" height="224.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(1084.0 7041.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#818CF8" fill-opacity="0.12" stroke="#818CF8" stroke-opacity="0.4"/><g fill="none" stroke="#818CF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17 L22 12 L32 17 V28 L22 33 L12 28 Z"/><path d="M12 17 L22 22 L32 17 M22 22 V33"/></g></g>
+<text x="1084.0" y="7121.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Nothing downloaded at startup</text>
+<text x="1084.0" y="7153.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">Libraries are shaded and relocated: the plugin</text>
+<text x="1084.0" y="7177.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">starts behind firewalls and does not clash with</text>
+<text x="1084.0" y="7201.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">other plugins.</text>
+<rect x="80.0" y="7261.0" width="464.0" height="272.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(108.0 7289.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#C084FC" fill-opacity="0.12" stroke="#C084FC" stroke-opacity="0.4"/><g fill="none" stroke="#C084FC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="22" r="6"/><path d="M23 22 H33 M30 22 V27 M33 22 V26"/></g></g>
+<text x="108.0" y="7369.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Login, 2FA and recovery together</text>
+<text x="108.0" y="7401.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">Premium autologin, TOTP with recovery codes, email</text>
+<text x="108.0" y="7425.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">and Discord recovery without extra plugins.</text>
+<rect x="568.0" y="7261.0" width="464.0" height="272.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(596.0 7289.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#FBBF24" fill-opacity="0.12" stroke="#FBBF24" stroke-opacity="0.4"/><g fill="none" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22 C14 15 30 15 34 22 C30 29 14 29 10 22 Z"/><circle cx="22" cy="22" r="3.5"/></g></g>
+<text x="596.0" y="7369.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Privacy controls</text>
+<text x="596.0" y="7401.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">No telemetry. IP addresses can be stored as</text>
+<text x="596.0" y="7425.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">HMAC-SHA256 hashes, and the forbidden-password</text>
+<text x="596.0" y="7449.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">list, blocked-domain list and update check can each</text>
+<text x="596.0" y="7473.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">be turned off. Staff can erase an account, and</text>
+<text x="596.0" y="7497.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">inactive accounts can be purged.</text>
+<rect x="1056.0" y="7261.0" width="464.0" height="272.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(1084.0 7289.0) scale(1.000)"><rect width="44" height="44" rx="11" fill="#7C8CFF" fill-opacity="0.12" stroke="#7C8CFF" stroke-opacity="0.4"/><g fill="none" stroke="#7C8CFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11 V26 M16 20 L22 26 L28 20"/><path d="M12 28 V32 H32 V28"/></g></g>
+<text x="1084.0" y="7369.0" font-size="20" font-weight="700" fill="#F8FAFC" text-anchor="start">Easy to switch</text>
+<text x="1084.0" y="7401.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">Imports AuthMe, FastLogin, LoginTo, NavAuth and</text>
+<text x="1084.0" y="7425.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">LibreLogin databases; existing passwords keep</text>
+<text x="1084.0" y="7449.0" font-size="16" font-weight="400" fill="#CBD5E1" text-anchor="start">working.</text>
+<rect x="80" y="7610.0" width="28" height="3" rx="1.5" fill="#C084FC"/>
+<text x="120.0" y="7618.0" font-size="13" font-weight="700" fill="#C084FC" text-anchor="start" letter-spacing="3">WHY IS THE PLUGIN ~41 MB?</text>
+<text x="80.0" y="7665.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">Everything ships inside the jar</text>
+<rect x="80.0" y="7695.0" width="860.0" height="400.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="108.0" y="7743.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Where the size goes</text>
+<text x="912.0" y="7743.0" font-size="13" font-weight="600" fill="#94A3B8" text-anchor="end">compressed sizes, 0.26.5 jar</text>
+<clipPath id="barClip"><rect x="108" y="7773.0" width="804" height="34" rx="9"/></clipPath><g clip-path="url(#barClip)">
+<rect x="108.0" y="7773.0" width="261.6" height="34" fill="#22D3EE" fill-opacity="0.85"/>
+<rect x="371.6" y="7773.0" width="237.7" height="34" fill="#7C8CFF" fill-opacity="0.85"/>
+<rect x="611.3" y="7773.0" width="144.0" height="34" fill="#C084FC" fill-opacity="0.85"/>
+<rect x="757.3" y="7773.0" width="41.6" height="34" fill="#34D399" fill-opacity="0.85"/>
+<rect x="800.9" y="7773.0" width="13.3" height="34" fill="#FBBF24" fill-opacity="0.85"/>
+<rect x="816.1" y="7773.0" width="93.9" height="34" fill="#64748B" fill-opacity="0.85"/>
+</g>
+<rect x="108" y="7841.0" width="12" height="12" rx="3" fill="#22D3EE"/>
+<text x="132.0" y="7853.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">SQLite driver</text>
+<text x="310.0" y="7853.0" font-size="15" font-weight="400" fill="#94A3B8" text-anchor="start">native libraries for every OS</text>
+<text x="912.0" y="7853.0" font-size="16" font-weight="700" fill="#F8FAFC" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">12.1 MB</text>
+<rect x="108" y="7885.0" width="12" height="12" rx="3" fill="#7C8CFF"/>
+<text x="132.0" y="7897.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">Discord</text>
+<text x="310.0" y="7897.0" font-size="15" font-weight="400" fill="#94A3B8" text-anchor="start">JDA, Jackson, Kotlin, OkHttp, Trove</text>
+<text x="912.0" y="7897.0" font-size="16" font-weight="700" fill="#F8FAFC" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">11.0 MB</text>
+<rect x="108" y="7929.0" width="12" height="12" rx="3" fill="#C084FC"/>
+<text x="132.0" y="7941.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">Redis</text>
+<text x="310.0" y="7941.0" font-size="15" font-weight="400" fill="#94A3B8" text-anchor="start">Lettuce, Netty, Reactor</text>
+<text x="912.0" y="7941.0" font-size="16" font-weight="700" fill="#F8FAFC" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">6.7 MB</text>
+<rect x="108" y="7973.0" width="12" height="12" rx="3" fill="#34D399"/>
+<text x="132.0" y="7985.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">Other drivers</text>
+<text x="310.0" y="7985.0" font-size="15" font-weight="400" fill="#94A3B8" text-anchor="start">PostgreSQL, MariaDB, HikariCP</text>
+<text x="912.0" y="7985.0" font-size="16" font-weight="700" fill="#F8FAFC" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">2.0 MB</text>
+<rect x="108" y="8017.0" width="12" height="12" rx="3" fill="#FBBF24"/>
+<text x="132.0" y="8029.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">Mail</text>
+<text x="310.0" y="8029.0" font-size="15" font-weight="400" fill="#94A3B8" text-anchor="start">Jakarta Mail, Angus</text>
+<text x="912.0" y="8029.0" font-size="16" font-weight="700" fill="#F8FAFC" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">0.7 MB</text>
+<rect x="108" y="8061.0" width="12" height="12" rx="3" fill="#64748B"/>
+<text x="132.0" y="8073.0" font-size="16" font-weight="600" fill="#F8FAFC" text-anchor="start">Everything else</text>
+<text x="310.0" y="8073.0" font-size="15" font-weight="400" fill="#94A3B8" text-anchor="start">Adventure, Caffeine, ZXing, Configurate, plugin code</text>
+<text x="912.0" y="8073.0" font-size="16" font-weight="700" fill="#F8FAFC" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">4.4 MB</text>
+<rect x="964.0" y="7695.0" width="556.0" height="400.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="992.0" y="7743.0" font-size="22" font-weight="700" fill="#F8FAFC" text-anchor="start">Why bundled</text>
+<circle cx="998" cy="7785.0" r="4" fill="#C084FC"/>
+<text x="1014.0" y="7791.0" font-size="17" font-weight="700" fill="#F8FAFC" text-anchor="start">No runtime downloads</text>
+<text x="1014.0" y="7817.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">No code is fetched from Maven mirrors on start, so a mirror outage</text>
+<text x="1014.0" y="7839.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">or a tampered mirror cannot break or change the plugin.</text>
+<circle cx="998" cy="7870.0" r="4" fill="#C084FC"/>
+<text x="1014.0" y="7876.0" font-size="17" font-weight="700" fill="#F8FAFC" text-anchor="start">Works offline</text>
+<text x="1014.0" y="7902.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Starts in firewalled networks and containers without outbound</text>
+<text x="1014.0" y="7924.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">access.</text>
+<circle cx="998" cy="7955.0" r="4" fill="#C084FC"/>
+<text x="1014.0" y="7961.0" font-size="17" font-weight="700" fill="#F8FAFC" text-anchor="start">No classpath clashes</text>
+<text x="1014.0" y="7987.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Every library is relocated under xyz.kyngs.librelogin.lib.</text>
+<rect x="80" y="8172.0" width="28" height="3" rx="1.5" fill="#34D399"/>
+<text x="120.0" y="8180.0" font-size="13" font-weight="700" fill="#34D399" text-anchor="start" letter-spacing="3">ABOUT THE PROJECT</text>
+<text x="80.0" y="8227.0" font-size="38" font-weight="800" fill="#F8FAFC" text-anchor="start" letter-spacing="-0.8">From private tool to public standard</text>
+<rect x="80.0" y="8257.0" width="860.0" height="260.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<text x="112.0" y="8309.0" font-size="18" font-weight="400" fill="#CBD5E1" text-anchor="start">LibreLogin Next started as a private, in-house authentication plugin for a high-concurrency</text>
+<text x="112.0" y="8337.8" font-size="18" font-weight="400" fill="#CBD5E1" text-anchor="start">Minecraft server. Its architectural changes, security hardening and stability fixes proved</text>
+<text x="112.0" y="8366.6" font-size="18" font-weight="400" fill="#CBD5E1" text-anchor="start">useful beyond that network, so it is now open source and maintained in public.</text>
+<text x="112.0" y="8469.0" font-size="16" font-weight="400" fill="#94A3B8" text-anchor="start">It is a fork of LibreLoginProd by Navio1430, which builds on LibreLogin by kyngs.</text>
+<rect x="964.0" y="8257.0" width="556.0" height="118.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(988.0 8275.0) scale(0.909)"><rect width="44" height="44" rx="11" fill="#34D399" fill-opacity="0.12" stroke="#34D399" stroke-opacity="0.4"/><g fill="none" stroke="#34D399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="22" r="3.5"/><circle cx="30" cy="14" r="3.5"/><circle cx="30" cy="30" r="3.5"/><path d="M17 20.5 L27 15.5 M17 23.5 L27 28.5"/></g></g>
+<text x="1044.0" y="8301.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">Community driven</text>
+<text x="988.0" y="8339.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">Pull requests are welcome, from edge-case fixes to new integrations</text>
+<text x="988.0" y="8361.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">and documentation.</text>
+<rect x="964.0" y="8399.0" width="556.0" height="118.0" rx="16" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.1"/>
+<g transform="translate(988.0 8417.0) scale(0.909)"><rect width="44" height="44" rx="11" fill="#818CF8" fill-opacity="0.12" stroke="#818CF8" stroke-opacity="0.4"/><g fill="none" stroke="#818CF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11 L24.5 19.5 L33 22 L24.5 24.5 L22 33 L19.5 24.5 L11 22 L19.5 19.5 Z"/></g></g>
+<text x="1044.0" y="8443.0" font-size="18" font-weight="700" fill="#F8FAFC" text-anchor="start">AI-assisted development</text>
+<text x="988.0" y="8481.0" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">AI tools help write features and audit the code, so old issues get</text>
+<text x="988.0" y="8503.5" font-size="15" font-weight="400" fill="#CBD5E1" text-anchor="start">fixed sooner.</text>
+<text x="800.0" y="8637.0" font-size="30" font-weight="800" fill="#F8FAFC" text-anchor="middle" letter-spacing="-0.5">Questions, feedback or a bug to report?</text>
+<text x="800.0" y="8677.0" font-size="18" font-weight="400" fill="#94A3B8" text-anchor="middle">Talk to the developers and other server owners on Discord.</text>
+<a xlink:href="https://discord.gg/rD8TZzSYZB" href="https://discord.gg/rD8TZzSYZB" target="_blank">
+<rect x="634.0" y="8725.0" width="340" height="72" rx="36" fill="#000000" fill-opacity="0.35"/>
+<rect x="630.0" y="8717.0" width="340" height="72" rx="36" fill="url(#discordBtn)"/>
+<rect x="631.0" y="8718.0" width="338" height="70" rx="35" fill="none" stroke="#FFFFFF" stroke-opacity="0.25"/>
+<path transform="translate(672.0 8735.0) scale(1.5)" fill="#FFFFFF" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>
+<text x="722.0" y="8762.0" font-size="24" font-weight="700" fill="#FFFFFF" text-anchor="start">Join the Discord</text>
+</a>
+<text x="800.0" y="8829.0" font-size="16" font-weight="600" fill="#A5B4FC" text-anchor="middle" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">discord.gg/rD8TZzSYZB</text>
+<line x1="80" y1="8899.0" x2="1520" y2="8899.0" stroke="#FFFFFF" stroke-opacity="0.08"/>
+<text x="80.0" y="8947.0" font-size="15" font-weight="400" fill="#94A3B8" text-anchor="start">Licensed under MPL-2.0.</text>
+<text x="1520.0" y="8947.0" font-size="15" font-weight="600" fill="#CBD5E1" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" xml:space="preserve">github.com/samupro-dev/LibreLoginNext</text>
+</g>
+</svg>
