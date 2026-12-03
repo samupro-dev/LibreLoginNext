@@ -53,12 +53,8 @@
 
     <!-- Left: identity -->
     <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
-      <!-- shield from logo.svg -->
-      <g transform="translate(72 74) scale(0.2)">
-        <path d="M120 0 L228 40 V118 C228 186 182 226 120 248 C58 226 12 186 12 118 V40 Z" fill="#0F172A" stroke="url(#accent)" stroke-width="12" stroke-linejoin="round"/>
-        <path d="M90 118 V96 C90 79 103 66 120 66 C137 66 150 79 150 96 V118" fill="none" stroke="#E0E7FF" stroke-width="16" stroke-linecap="round"/>
-        <rect x="74" y="114" width="92" height="74" rx="14" fill="url(#accent)"/>
-      </g>
+      <!-- logo.svg -->
+      <g transform="translate(66 70) scale(0.215)"><g transform="translate(17.6 13.9) scale(0.92)"> <path d="M120 0 L228 40 V118 C228 186 182 226 120 248 C58 226 12 186 12 118 V40 Z" fill="#0F172A" fill-opacity="0.85" stroke="url(#accent)" stroke-width="5" stroke-linejoin="round"/> <path d="M120 22 L208 54 V118 C208 172 172 205 120 225 C68 205 32 172 32 118 V54 Z" fill="url(#accent)" fill-opacity="0.08"/> <path d="M90 118 V96 C90 79 103 66 120 66 C137 66 150 79 150 96 V118" fill="none" stroke="#E0E7FF" stroke-width="10" stroke-linecap="round"/> <rect x="74" y="114" width="92" height="74" rx="14" fill="url(#accent)"/> <circle cx="120" cy="144" r="10" fill="#0B1020"/> <rect x="116" y="148" width="8" height="20" rx="4" fill="#0B1020"/> </g></g>
       <text x="130" y="105" font-size="15" font-weight="600" letter-spacing="3.5" fill="#A5B4FC">AUTHENTICATION FOR PAPER &amp; VELOCITY</text>
 
       <text x="70" y="196" font-size="66" font-weight="800" letter-spacing="-1.5" fill="#F8FAFC">LibreLogin <tspan fill="url(#accent)">Next</tspan></text>

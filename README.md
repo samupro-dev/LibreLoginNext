@@ -4,294 +4,272 @@
 
 <p align="center">
   <a href="https://github.com/samupro-dev/LibreLoginNext/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/samupro-dev/LibreLoginNext/build.yml?branch=master&label=build&style=for-the-badge" alt="Build status"></a>
-  <a href="https://github.com/samupro-dev/LibreLoginNext/releases/latest"><img src="https://img.shields.io/github/v/release/samupro-dev/LibreLoginNext?label=release&style=for-the-badge" alt="Latest release"></a>
+  <a href="https://www.spigotmc.org/resources/139932/"><img src="https://img.shields.io/github/v/release/samupro-dev/LibreLoginNext?label=release&style=for-the-badge" alt="Latest release"></a>
   <a href="https://jitpack.io/#samupro-dev/LibreLoginNext"><img src="https://img.shields.io/jitpack/version/com.github.samupro-dev/LibreLoginNext?label=JitPack&style=for-the-badge" alt="JitPack"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MPL--2.0-orange?style=for-the-badge" alt="MPL-2.0 license"></a>
   <a href="https://discord.gg/rD8TZzSYZB"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white&style=for-the-badge" alt="Discord"></a>
 </p>
 
-<h3 align="center">High-Concurrency Security. Zero-Latency Authentication.</h3>
-
 <p align="center">
-  The modern authentication suite engineered for Velocity 3.x/4.x proxies and standalone Paper networks.<br>
-  Supporting Minecraft clients 1.7 through 26.3 with instant Mojang AutoLogin, in-game 2FA map projection on Velocity,<br>
-  Redis clustering and GDPR-grade IP salting.
+  <b>Login, premium autologin and 2FA for Velocity networks and Paper servers.</b><br>
+  <a href="https://www.spigotmc.org/resources/139932/">Download</a> ·
+  <a href="https://stellarlabs.club/docs/librelogin-next">Docs</a> ·
+  <a href="#-installation">Install</a> ·
+  <a href="#-commands-and-permissions">Commands</a> ·
+  <a href="#-migrating-from-another-plugin">Migrate</a> ·
+  <a href="https://discord.gg/rD8TZzSYZB">Discord</a>
 </p>
 
----
+LibreLogin Next is an authentication plugin for **Velocity** 3.x/4.x proxies and standalone **Paper** 1.13.2 – 26.3 servers. Offline-mode players register and log in with a password. Players who own a paid Mojang account can turn on premium autologin and join without one. It is a fork of [LibreLoginProd](https://github.com/Navio1430/LibreLoginProd), itself based on [LibreLogin](https://github.com/kyngs/LibreLogin).
 
-## Table of contents
+## ✨ Features
 
-- [Highlights](#highlights)
-- [Core pillars](#core-pillars)
-- [Reliability & performance](#reliability--performance)
-- [Compatibility](#compatibility)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Commands & permissions](#commands--permissions)
-- [Migrating from another plugin](#migrating-from-another-plugin)
-- [Why LibreLogin Next?](#why-librelogin-next)
-- [Why is the jar ~41 MB?](#why-is-the-jar-41-mb)
-- [Developer API](#developer-api)
-- [Building from source](#building-from-source)
-- [About the project](#about-the-project)
-- [Acknowledgments](#acknowledgments)
-- [License](#license)
+| | Feature | In short |
+|---|---|---|
+| 🔑 | **Passwords** | Argon2id by default, forbidden-password list, per-player and per-IP attempt limits, 12-hour remembered sessions. |
+| 👑 | **Premium autologin** | `/premium` lets a paid account join without a password. Names are protected against case variations. |
+| 🔐 | **Two-factor auth** | TOTP with any authenticator app, QR code on an in-game map, 10 single-use recovery codes. |
+| 🪟 | **Login dialogs** | Login, register, 2FA and reset windows on 1.21.6+ clients, and Bedrock forms through Geyser. |
+| 📧 | **Email** | Recovery address, password reset by code, optional mandatory email, blocked domains. |
+| 💬 | **Discord** | Account linking, Approve/Deny login approval, login alerts, reset codes, staff webhook. |
+| 🌐 | **Several proxies** | Redis Pub/Sub keeps caches and sessions in sync between proxies. |
+| 🛡️ | **Storage and privacy** | SQLite, MySQL/MariaDB or PostgreSQL. Logins stop if the database fails. Optional hashed IPs and account erasure. |
 
-## Highlights
+<details>
+<summary><b>Accounts and passwords</b></summary>
 
-| | |
-|---|---|
-| 🛡️ **Cryptographic core** | Memory-hard password hashing: **Argon2id** by default, plus BCrypt-2A, SCrypt and PBKDF2, with constant-time verification against timing attacks. |
-| 🗄️ **Zero-leak storage** | Managed connection pool for MySQL, MariaDB, PostgreSQL and SQLite, backed by in-memory L1 Caffeine caches with secondary indexes. |
-| 🌐 **Redis cluster mesh** | RESP3 state synchronisation: non-blocking player presence tracking and real-time Pub/Sub cache eviction across proxies. |
-| ⚠️ **Fail-closed circuit breaker** | After 3 consecutive database failures new logins are refused; a health probe re-enables them automatically once the database recovers. |
+- Passwords are hashed with **Argon2id** by default. Set `default-crypto-provider` to use `BCrypt-2A`, `SCrypt` or `PBKDF2` instead. Hashes from older algorithms and imported plugins stay verifiable and are rehashed with the default on the next login.
+- A list of forbidden passwords is downloaded on start (`forbidden-passwords-download`) and checked whenever a password is set: registration, password changes and resets, `/cracked` and staff commands.
+- Wrong passwords are limited per player (`max-login-attempts`) and per IP across all accounts (`login-security.max-ip-login-attempts`). The IP limit is checked before the password, so a blocked IP can't keep guessing.
+- Remembered sessions (`session-timeout`, 12 hours by default) let a player rejoin from the same IP without typing the password.
+- Optional boss bar countdown of the time left to log in (`use-boss-bar`).
 
-## Core pillars
+</details>
 
-### 🔑 Instant Mojang AutoLogin
-Official Minecraft accounts log in automatically without typing a password, while cracked players are guided through secure registration.
+<details>
+<summary><b>Premium autologin</b></summary>
 
-- **Zero-click access** — premium accounts skip the password prompt and join the lobby instantly.
-- **Spoof protection** — nobody can steal a registered nickname or join with different casing.
-- **Conflict handling** — configurable strategies `BLOCK`, `USE_OFFLINE` or `OVERWRITE` when offline and premium names collide.
-- **Required email (optional)** — with `mail.require-email = true`, players without a verified email must add one (address, then the code sent to it) before playing, existing accounts included. `mail.max-accounts-per-email` limits accounts per address and `mail.blocked-domains` (plus an optional downloaded list, `mail.blocked-domains-url`) refuses domains such as disposable email services; premium and Bedrock players and `librelogin.bypass.email` skip it.
-- **Boss bar countdown (optional)** — `use-boss-bar = true` shows the time left to log in (`seconds-to-authorize`).
+A player with a paid account runs `/premium <password>` once and joins without a password from then on. Names are protected against case variations, and `profile-conflict-resolution-strategy` (`BLOCK`, `USE_OFFLINE` or `OVERWRITE`) decides what happens when an offline account and a premium account claim the same name.
 
-```text
-Premium (Alex): verified Mojang session  ➜  instant lobby access
-Cracked (Steve): unregistered account    ➜  guided to /register
-```
+</details>
 
-### 🪟 Login and registration dialogs
-Players on **Minecraft 1.21.6+** get a login or registration window instead of having to type commands: a password field (accounts with 2FA get a second window for the code), a confirm button and a disconnect button. Wrong passwords and other errors are shown in the same window, and while it is open the repeated chat reminders, titles and action bars are not sent.
+<details>
+<summary><b>Two-factor authentication</b></summary>
 
-- Bedrock players joining through **Geyser without Floodgate** get the same windows as Bedrock forms. Floodgate players are authorized automatically and never need to log in.
-- Requires PacketEvents (always installed on Paper, optional on Velocity) and, on Paper, a 1.21.6+ server. Older clients keep using `/login` and `/register` in chat, which stay available for everyone.
-- With email enabled, the login window has a **Forgot password?** button that sends the reset code and asks for the code and the new password.
-- `/changepassword` and `/unregister` typed without arguments open a window too.
-- With `mail.require-email`, windows also ask for the email address and the code sent to it.
-- Off by default: enable with `dialogs.enabled = true` in `config.conf`; all texts are in the `dialog` section of `messages.conf`.
-- The password is visible while it is typed in the window, as it is in chat.
+- `/2fa` starts TOTP setup for any authenticator app (Google Authenticator, Microsoft Authenticator, Authy, ...). On Paper, and on Velocity with [PacketEvents](https://modrinth.com/plugin/packetevents), 1.14+ clients receive the QR code as an in-game map. Other clients get the secret key in chat.
+- Confirming 2FA generates single-use **recovery codes** (10 by default, `totp.recovery-codes`), shown on the disconnect screen and stored hashed. `/2fa codes <password>` replaces them.
 
-### 📱 In-game 2FA map projection
-On **Paper** and on **Velocity with [PacketEvents](https://modrinth.com/plugin/packetevents)**, players hold a generated Minecraft map that displays their 2FA QR code directly in-game — no need to switch windows or open a browser. On Velocity without PacketEvents (and for 1.7–1.13 clients) the secret key is shown in chat for manual entry.
+</details>
 
-- Works with Google Authenticator, Microsoft Authenticator, Authy and every TOTP app.
-- Setup flow: **`/2fa`** ➜ hold the map / copy the key ➜ scan with your app ➜ **`/2fa confirm <code>`**.
-- **Recovery codes** — enabling 2FA gives 10 single-use codes, shown on the disconnect screen, that replace the 2FA code once (for example after losing the phone). `/2fa codes <password>` makes new ones; they are stored hashed and `totp.recovery-codes` sets how many (`0` disables).
+<details>
+<summary><b>Login dialogs</b></summary>
 
-### 🔁 Multi-proxy synchronisation (Redis)
-Connect multiple Velocity proxies into one unified network with instant cache updates and global player tracking.
+With `dialogs.enabled = true`, 1.21.6+ clients get login, registration, 2FA, email and password-reset windows instead of chat commands. Bedrock players joining through Geyser without Floodgate get the same steps as Bedrock forms. Dialogs need PacketEvents and, on Paper, a 1.21.6+ server. `/login` and `/register` keep working for everyone.
 
-- **Real-time sync** — password changes and 2FA activations propagate to every proxy simultaneously.
-- **Global presence** — automatic heartbeats prevent duplicate sessions across proxies.
-- **Global session control** — logging in on one proxy kicks the older session on any other proxy; staff commands act on the shared database.
+</details>
 
-### 💬 Discord integration
-Off by default (`discord.enabled`, restart required). Create a bot in the [Discord developer portal](https://discord.com/developers/applications), put its token in `discord.token` (or `${?DISCORD_TOKEN}`) and invite it to your server; no privileged intents are needed.
+<details>
+<summary><b>Email</b></summary>
 
-- **Linking** — `/auth link` shows a code; the player types `/link <code>` on Discord (in your server or in a direct message to the bot). `/auth unlink <password>` or `/unlink` on Discord removes it.
-- **Login approval** — with `/auth 2fa on <password>`, every login waits for **Approve** / **Deny** in a direct message. Accounts with 2FA can still use the 2FA code instead.
-- **Login alerts** — on by default for new links (`/auth alerts on|off`): a message at every login with a **Not me** button that ends the session.
-- **Password reset** — `/auth reset`, or **Forgot password?** in the login window, sends the reset code by direct message; `/email reset` sends it there too.
-- **Required link** — `discord.require-link` (off by default) asks players without a link to link Discord before playing. Premium and Bedrock players and `librelogin.bypass.discord` skip it.
-- **Staff webhook** — `discord.staff-webhook-url` posts lockouts, denied logins and "Not me" reports (and new accounts with `discord.staff-webhook-registrations`); it works without the bot.
-- **Multi-proxy** — with Redis, enable `discord.run-bot` on exactly one proxy; the others send their Discord messages through it.
+With `mail.enabled` and the SMTP settings in the `mail` section, players add a recovery address with `/email set` and reset a forgotten password with a code sent by email.
 
-If the bot is offline, accounts with Discord login approval cannot log in unless they also have 2FA; staff can remove the link with `/librelogin user discord <name> unlink`.
+- `mail.require-email` makes a verified address mandatory before playing, existing accounts included. Premium and Bedrock players skip it, and so does anyone with `librelogin.bypass.email`.
+- `mail.max-accounts-per-email` caps the accounts per address (1 by default).
+- `mail.blocked-domains` and `mail.blocked-domains-url` (an `https://` list downloaded on start and reload) refuse addresses on listed domains and their subdomains.
 
-### 🕶️ Privacy & GDPR compliance
-- **Salted IP hashing** — IP addresses are hashed with HMAC-SHA256, so raw IPs never reach the database.
-- **Right to be forgotten** — `/librelogin user forget <name>` permanently erases all records of a player, login history included.
-- **Login history** — the last `login-history-size` logins per account (default 10, `0` stops recording), with IPs stored as `privacy.ip-storage-mode` says.
-- **Automated account prune** — inactive profiles past your retention limit are cleaned up automatically.
+</details>
 
-## Reliability & performance
+<details>
+<summary><b>Discord</b></summary>
 
-| Component | What it does |
-|---|---|
-| ⚡ **L1 in-memory cache** | Indexes users by UUID, case-insensitive nickname and Mojang premium UUID, with automatic synchronisation. |
-| 🗃️ **HikariCP connection pool** | Strict leak-detection thresholds, server-side prepared-statement caches and safe query encapsulation on every supported database. |
-| 🔒 **Fail-closed circuit breaker** | Continuously monitors database health. After 3 consecutive failures logins are refused instead of letting unauthenticated players through; a probe every 5 seconds re-enables them as soon as the database recovers. |
+The `discord` section (off by default, restart required) runs a Discord bot built on JDA. It needs a bot token but no privileged intents. You can read the token from an environment variable with `token = ${?DISCORD_TOKEN}`.
 
-## Compatibility
+- `/auth link` shows a code that the player sends with `/link` on Discord. Each Discord account can link to one Minecraft account.
+- `/auth 2fa on <password>` makes every login wait for **Approve** or **Deny** in a direct message. Accounts that also use TOTP can still log in with the 2FA code if the bot is offline.
+- Login alerts with a **Not me** button that ends the session (`/auth alerts on|off`).
+- Password reset codes by direct message (`/auth reset`, and the "Forgot password?" dialog).
+- `discord.require-link` makes a linked account mandatory before playing.
+- `discord.staff-webhook-url` posts lockouts, denied logins and "Not me" reports to a staff channel, and works without the bot.
+- With several proxies, only the one with `discord.run-bot = true` connects the bot, and the others send their messages to it through Redis.
 
-| Platform | Versions | Status | Notes |
-|---|---|:---:|---|
-| **Velocity** | `3.x` & `4.x` | ✅ Primary target | Async non-blocking pipeline, in-game 2FA maps (with PacketEvents), Redis clustering. |
-| **Paper** | `1.13.2` – `26.3` | ✅ Fully supported | Proxy detection, spawn-location handling, packet listeners, in-game 2FA maps (1.14+ clients). Requires **PacketEvents**. Paper 1.13.2 and 1.16.5 refuse Java 17 unless started with `-DPaper.IgnoreJavaVersion=true`; on 1.13.2 the server then logs a class conversion error for each plugin class, which does not affect the plugin. |
-| **Client protocols** | `1.7` – `26.3` | ✅ Universal | Full authentication and session support. |
-| **Bedrock Edition** | Floodgate `2.2.5+` | ✅ Compatible | Automatic Floodgate UUID detection and cracked/premium resolution bypass. Geyser players without Floodgate get the login dialogs as Bedrock forms. |
-| **BungeeCord** | — | ❌ Not supported | Use Velocity instead. |
-| **Java runtime** | 17 – 25 | ✅ Verified | Compiled to Java 17 bytecode; tested on JDK 17, 21 and 25. |
+</details>
 
-## Installation
+<details>
+<summary><b>Networks with several proxies</b></summary>
 
-### Velocity (network)
-1. Download the latest LibreLogin Next jar from [SpigotMC](https://www.spigotmc.org/resources/139932/) or [build it yourself](#building-from-source).
-2. Put the jar in the proxy's `plugins/` folder — **do not** install it on the backend servers. Add [PacketEvents](https://modrinth.com/plugin/packetevents) (Velocity build) to enable in-game 2FA QR maps and login dialogs.
-3. Start the proxy once to generate the configuration.
-4. Set the `limbo` server(s) where players authenticate and the `lobby` servers they are sent to afterwards.
-5. Configure a shared database (MySQL/MariaDB or PostgreSQL) and, for multiple proxies, enable Redis.
-6. Restart the proxy or run `/librelogin reload`.
+With `redis.enabled`, proxies share cache invalidations and player presence over Redis Pub/Sub: a password or 2FA change on one proxy is seen by the others, and logging in on one proxy disconnects an older session on another.
 
-### Paper (standalone server)
-1. Install [PacketEvents](https://modrinth.com/plugin/packetevents) in `plugins/`.
-2. Download LibreLogin Next from [SpigotMC](https://www.spigotmc.org/resources/139932/).
-3. Drop the LibreLogin Next jar in `plugins/` and start the server once.
-4. Edit `plugins/LibreLogin/config.conf`, then run `/librelogin reload`.
+</details>
+
+<details>
+<summary><b>Storage and privacy</b></summary>
+
+- SQLite (default), MySQL/MariaDB or PostgreSQL through a HikariCP pool, with an in-memory cache of accounts by UUID, name and premium UUID.
+- After 3 database failures in a row, new logins are refused. The plugin checks the database every 5 seconds and lets logins through again once it answers.
+- `privacy.ip-storage-mode = "HASHED"` stores IP addresses as HMAC-SHA256 with `privacy.ip-hash-salt` instead of plain text.
+- `/librelogin user forget <name>` erases an account and its login history, and `privacy.auto-purge-inactive-days` deletes inactive accounts on its own.
+- `/librelogin user history <name>` lists the last logins of an account (`login-history-size`, 10 by default).
+- No telemetry. Besides the database, Redis and SMTP servers you configure, the plugin connects to Discord (if enabled), to Mojang for premium name lookups (playerdb.co and minetools.eu only when Mojang does not answer), and to GitHub for the forbidden-password list and the update check. The downloads can each be turned off.
+
+</details>
+
+## 🧩 Compatibility
+
+| Platform | Versions | Notes |
+|---|---|---|
+| Velocity | 3.x, 4.x | Install on the proxy only. [PacketEvents](https://modrinth.com/plugin/packetevents) is optional and enables 2FA maps and login dialogs. |
+| Paper | 1.13.2 – 26.3 | Requires PacketEvents. |
+| Clients | 1.7 – 26.3 | 2FA maps need 1.14+ clients, login dialogs 1.21.6+. |
+| Bedrock | Floodgate 2.2.5+ | Floodgate players are authorized automatically. |
+| Java | 17 or newer | Bytecode targets Java 17. |
+
+BungeeCord is not supported.
+
+## 🚀 Installation
+
+Download the jar from [SpigotMC](https://www.spigotmc.org/resources/139932/) or the [releases](https://github.com/samupro-dev/LibreLoginNext/releases), or [build it](#-building-from-source).
+
+**Velocity**
+
+1. Put the jar in the proxy's `plugins/` folder, optionally with the Velocity build of PacketEvents. Do not install it on the backend servers.
+2. Start the proxy once to generate `plugins/librelogin/config.conf` and `messages.conf`.
+3. Set `limbo` (servers where players authenticate) and `lobby` (where they go afterwards), and a shared MySQL/MariaDB or PostgreSQL database if more than one proxy uses it.
+4. Restart the proxy, or run `/librelogin reload` for changes that do not need a restart.
 
 > [!TIP]
-> Keep limbo servers in offline mode behind the proxy and make sure players cannot reach them directly.
+> Keep the limbo servers in offline mode behind the proxy and make sure players cannot connect to them directly.
 
-## Configuration
+**Paper**
 
-Two HOCON files are generated on first start: **`config.conf`** (settings) and **`messages.conf`** (all player-facing text, with [MiniMessage](https://docs.advntr.dev/minimessage/format.html) formatting). Every option is documented inline.
+1. Install [PacketEvents](https://modrinth.com/plugin/packetevents) in `plugins/`.
+2. Add the LibreLogin Next jar and start the server once.
+3. Edit `plugins/LibreLogin/config.conf`, then restart or run `/librelogin reload`.
+
+## 🔧 Configuration
+
+Two HOCON files are generated on first start: `config.conf` for settings and `messages.conf` for every player-facing text, written in [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/). Each option is documented inline in the generated file, and options added by an update are appended automatically.
 
 ```hocon
-# LibreLogin Next - example configuration
-default-crypto-provider = "Argon-2ID"
-require-password-confirmation = true
-allow-player-unregister = false
-profile-conflict-resolution-strategy = "BLOCK"
-
-redis {
-  enabled = true
-  host = "127.0.0.1"
-  port = 6379
-  password = "change-me"
+database {
+  type = "librelogin-mysql"
 }
+
+default-crypto-provider = "Argon-2ID"
+session-timeout = 43200
 
 privacy {
-  ip-storage-mode = "HASHED"          # HMAC-SHA256
-  ip-hash-salt = "<long-random-secret>"
-  auto-purge-inactive-days = 90
+  ip-storage-mode = "HASHED"
+  ip-hash-salt = "replace-with-a-long-random-secret"
 }
 
-session-timeout = 43200               # 12-hour session (0 = disabled)
+discord {
+  enabled = true
+  token = ${?DISCORD_TOKEN}
+}
 ```
+
+> [!WARNING]
+> With `ip-storage-mode = "HASHED"`, replace the default `ip-hash-salt` with a long random secret. Keep `discord.token` private, ideally by setting it through the environment variable.
+
+<details>
+<summary><b>Frequently changed options</b></summary>
 
 | Key | Default | Description |
 |---|---|---|
-| `database.type` | `librelogin-sqlite` | `librelogin-sqlite`, `librelogin-mysql` or `librelogin-postgresql`. |
-| `default-crypto-provider` | `Argon-2ID` | `Argon-2ID`, `BCrypt-2A`, `SCrypt` or `PBKDF2` for new passwords. |
-| `auto-register` | `false` | Register premium players automatically without a password. |
-| `session-timeout` | `43200` | Session length in seconds (`0` = always ask for the password). |
-| `seconds-to-authorize` | `60` | Time a player has to log in before being kicked. |
-| `max-login-attempts` | `3` | Wrong passwords allowed before kick. |
-| `login-security.max-ip-login-attempts` | `10` | Failed attempts per IP across all accounts (`-1` = disabled). |
-| `ip-limit` | `-1` | Max registered accounts per IP (`-1` = unlimited). |
+| `database.type` | `librelogin-sqlite` | `librelogin-sqlite`, `librelogin-mysql` (also MariaDB) or `librelogin-postgresql`. |
+| `default-crypto-provider` | `Argon-2ID` | Algorithm for new hashes: `Argon-2ID`, `BCrypt-2A`, `SCrypt` or `PBKDF2`. |
+| `auto-register` | `false` | Register premium players automatically. |
+| `session-timeout` | `43200` | Remembered session length in seconds; `0` asks for the password on every join. |
+| `seconds-to-authorize` | `60` | Time to log in before being kicked. |
+| `max-login-attempts` | `3` | Wrong passwords before a kick. |
+| `login-security.max-ip-login-attempts` | `10` | Failed attempts per IP across all accounts (`-1` disables). |
+| `ip-limit` | `-1` | Registered accounts per IP (`-1` for no limit). |
 | `minimum-password-length` | `6` | Minimum password length. |
-| `privacy.ip-storage-mode` | `PLAIN` | `PLAIN` or `HASHED` (HMAC-SHA256 with `privacy.ip-hash-salt`). |
-| `privacy.auto-purge-inactive-days` | `0` | Remove accounts inactive for N days (`0` = disabled). |
-| `totp.enabled` | `true` | Enable `/2fa`. |
-| `mail.enabled` | `false` | Enable e-mail password recovery (configure the `mail.*` SMTP settings). |
-| `redis.enabled` | `false` | Sync sessions and presence across proxies. |
+| `require-password-confirmation` | `true` | `/register` asks for the password twice. |
+| `totp.enabled` | `true` | Enables `/2fa`. |
+| `dialogs.enabled` | `false` | Login dialogs for 1.21.6+ clients. |
+| `use-boss-bar` | `false` | Boss bar countdown while not logged in. |
+| `mail.enabled` | `false` | Email recovery; needs the SMTP settings in `mail`. |
+| `discord.enabled` | `false` | Discord bot and webhook. |
+| `redis.enabled` | `false` | Synchronisation across proxies. |
+| `privacy.ip-storage-mode` | `PLAIN` | `PLAIN` or `HASHED`. |
+| `privacy.auto-purge-inactive-days` | `0` | Delete accounts inactive for this many days (`0` disables). |
+| `check-for-updates` | `true` | Checks GitHub releases on start. |
 
-> [!WARNING]
-> When using `ip-storage-mode = "HASHED"`, always replace the default `ip-hash-salt` with a long random secret.
+</details>
 
-## Commands & permissions
+## 💬 Commands and permissions
 
-All permissions live under `librelogin.*`. **No permission is granted by default.**
+Every permission is under `librelogin.*`, and **none is granted by default**: give players the `librelogin.command.*` permissions they need with your permission plugin.
 
-### Player commands
-
-| Command | Aliases | Syntax | Permission | Description |
-|---|---|---|---|---|
-| `/login` | `/l` | `<password> [2fa_code]` | `librelogin.command.login` | Log in to a registered account. |
-| `/register` | `/reg` | `<password> [repeatPassword]` | `librelogin.command.register` | Register; the repeat is optional when confirmation is disabled. |
-| `/unregister` | — | `<password>` | `librelogin.command.unregister` | Self-unregister and wipe credentials. |
-| `/changepassword` | `/changepass` | `<oldPassword> <newPassword>` | `librelogin.command.changepassword` | Change your password. |
-| `/premium` | — | `<password>` · `confirm` | `librelogin.command.premium` | Enable Mojang AutoLogin. |
-| `/cracked` | — | `[password] [repeatPassword]` | `librelogin.command.cracked` | Disable AutoLogin; accounts without a password set one in the same step. |
-| `/2fa` | `/totp` | — · `confirm <code>` · `disable <password>` | `librelogin.command.2fa` | Start TOTP setup, confirm it, or disable it after a password check. |
-| `/email` | — | `set <address> <password>` · `verify <code>` · `reset` · `reset confirm <code> <newPass> <repeat>` | `librelogin.command.email` | Manage your recovery e-mail and reset your password. |
-| `/auth` | — | — · `link` · `unlink <password>` · `2fa <on\|off> <password>` · `alerts <on\|off>` · `reset` · `reset confirm <code> <newPass> <repeat>` | `librelogin.command.auth` | Link Discord, turn login approval and alerts on or off, reset the password on Discord. |
-
-### Staff commands — `/librelogin`
-
-| Subcommand | Arguments | Permission | Description |
+| Command | Aliases | Arguments | Permission |
 |---|---|---|---|
-| `about` | — | — | Version, author and repository information. |
-| `health` | — | `librelogin.admin.health` | Real-time platform diagnostics. |
-| `dump` | — | `librelogin.admin.dump` | Generate a diagnostic JSON dump. |
-| `reload` | `[config\|configuration\|messages]` | `librelogin.admin.reload` | Hot-reload `config.conf` and/or `messages.conf`. |
-| `email test` | `<email>` | `librelogin.admin.email.test` | Send an SMTP test e-mail. |
-| `user info` | `<name>` | `librelogin.admin.user.info` | Inspect a full user profile. |
-| `user migrate` | `<name> <newName>` | `librelogin.admin.user.migrate` | Move credentials and records to a new nickname. |
-| `user forget` | `<name>` | `librelogin.admin.user.forget` | Disconnect the player and permanently erase all data. |
-| `user delete` | `<name>` | `librelogin.admin.user.delete` | Permanently delete the user record. |
-| `user unregister` | `<name>` | `librelogin.admin.user.unregister` | Remove password, 2FA, premium link, stored IP and last login while keeping the record. |
-| `user premium` | `<name>` | `librelogin.admin.user.premium` | Switch an account to Mojang AutoLogin. |
-| `user cracked` | `<name>` | `librelogin.admin.user.cracked` | Switch an account back to password login. |
-| `user register` | `<name> <password>` | `librelogin.admin.user.register` | Create and register an account. |
-| `user login` | `<name>` | `librelogin.admin.user.login` | Force-authorise an online player. |
-| `user remove2fa` | `<name>` | `librelogin.admin.user.remove2fa` | Remove the TOTP secret. |
-| `user removeemail` | `<name>` | `librelogin.admin.user.removeemail` | Clear the recovery e-mail. |
-| `user setemail` | `<name> <email>` | `librelogin.admin.user.setemail` | Set a recovery e-mail. |
-| `user setpassword` | `<name> <password>` | `librelogin.admin.user.setpassword` | Change a user's password. |
-| `user alts` | `<name>` | `librelogin.admin.user.alts` | List accounts sharing the same IP (or IP hash). |
-| `user history` | `<name>` | `librelogin.admin.user.history` | Show the last logins (date, how, IP); `login-history-size` sets how many are kept. |
-| `user discord` | `<name> [unlink]` | `librelogin.admin.user.discord` | Show the linked Discord account, or remove it. |
+| `/login` | `/l` | `<password> [2fa_code]` | `librelogin.command.login` |
+| `/register` | `/reg` | `<password> <passwordRepeat>` (repeat omitted when `require-password-confirmation = false`) | `librelogin.command.register` |
+| `/changepassword` | `/changepass` | `<oldPassword> <newPassword>` | `librelogin.command.changepassword` |
+| `/unregister` | | `<password>` | `librelogin.command.unregister` |
+| `/premium` | | `<password>`, then `confirm` | `librelogin.command.premium` |
+| `/cracked` | | `[password] [passwordRepeat]` | `librelogin.command.cracked` |
+| `/2fa` | `/totp` | none, `confirm <code>`, `codes <password>`, `disable <password>` | `librelogin.command.2fa` |
+| `/email` | | `set <address> [password]`, `verify <code>`, `reset`, `reset confirm <code> <password> <passwordRepeat>` | `librelogin.command.email` |
+| `/auth` | | none (status), `link`, `unlink <password>`, `2fa <on\|off> <password>`, `alerts <on\|off>`, `reset`, `reset confirm <code> <new_password> <new_password>` | `librelogin.command.auth` |
 
-| Other permission | Description |
+| Other permission | Effect |
 |---|---|
-| `librelogin.limbo.access` | Lets an authenticated player teleport into a limbo world (Paper only). |
+| `librelogin.bypass.email` | Skips `mail.require-email`. |
 | `librelogin.bypass.discord` | Skips `discord.require-link`. |
+| `librelogin.limbo.access` | Lets an authenticated player enter a limbo world (Paper). |
 
-## Migrating from another plugin
+<details>
+<summary><b>Staff commands: <code>/librelogin</code></b></summary>
 
-Import existing credentials and player history without downtime.
-
-| Source | Tested version | What is imported |
+| Subcommand | Arguments | Permission |
 |---|---|---|
-| **AuthMeReloaded** | v6.0.1+ | BCrypt and Argon2 passwords converted to the standard format; SQLite, MySQL and PostgreSQL with automatic timestamp resolution. |
-| **FastLogin** | v1.12+ | Premium UUID bindings, cracked account mappings and player history. |
-| **LoginTo** | v4.1.0+ | Credentials, registration dates and password hashes. |
-| **LibreLogin / LibreLoginProd** | any | Both modern and legacy database columns. |
-| **NavAuth** | v0.3.0+ | UUIDs, premium bindings, BCrypt, Argon2, SHA and PBKDF2 passwords, 2FA secrets, join/last-seen dates and last IP; SQLite, MySQL/MariaDB and PostgreSQL. |
+| `about` | | |
+| `health` | | `librelogin.admin.health` |
+| `dump` | | `librelogin.admin.dump` |
+| `reload` | `[config\|configuration\|messages]` | `librelogin.admin.reload` |
+| `email test` | `<address>` | `librelogin.admin.email.test` |
+| `user info` | `<name>` | `librelogin.admin.user.info` |
+| `user history` | `<name>` | `librelogin.admin.user.history` |
+| `user alts` | `<name>` | `librelogin.admin.user.alts` |
+| `user migrate` | `<name> <newName>` | `librelogin.admin.user.migrate` |
+| `user register` | `<name> <password>` | `librelogin.admin.user.register` |
+| `user login` | `<name>` | `librelogin.admin.user.login` |
+| `user setpassword` | `<name> <newPassword>` | `librelogin.admin.user.setpassword` |
+| `user setemail` | `<name> <email>` | `librelogin.admin.user.setemail` |
+| `user removeemail` | `<name>` | `librelogin.admin.user.removeemail` |
+| `user premium` | `<name>` | `librelogin.admin.user.premium` |
+| `user cracked` | `<name>` | `librelogin.admin.user.cracked` |
+| `user remove2fa` | `<name>` | `librelogin.admin.user.remove2fa` |
+| `user discord` | `<name> [unlink]` | `librelogin.admin.user.discord` |
+| `user unregister` | `<name>` | `librelogin.admin.user.unregister` |
+| `user delete` | `<name>` | `librelogin.admin.user.delete` |
+| `user forget` | `<name>` | `librelogin.admin.user.forget` |
 
-1. Set `migration.type` to one of `authme-sqlite`, `authme-mysql`, `authme-postgresql`, `fastlogin-sqlite`, `fastlogin-mysql`, `loginto-sqlite`, `loginto-mysql`, `navauth-sqlite`, `navauth-mysql`, `navauth-postgresql`, `librelogin-migration-sqlite`, `librelogin-migration-mysql`, `librelogin-migration-postgresql`.
-2. Fill in the `migration.old-database` connection details and set `migration.on-next-startup = true`.
-3. Restart. Legacy hashes (SHA-256, SHA-512, LogIt, NavAuth PBKDF2) stay verifiable and are upgraded to the default algorithm on the next login, so players keep their existing passwords.
+`user unregister` removes the password, 2FA, premium link and Discord link but keeps the account. `user delete` removes the record. `user forget` deletes it too, and also kicks the player and erases the login history and archived copies.
+
+</details>
+
+## 📦 Migrating from another plugin
+
+| Source | `migration.type` | Imported |
+|---|---|---|
+| AuthMeReloaded | `authme-sqlite`, `authme-mysql`, `authme-postgresql` | Accounts and password hashes. |
+| FastLogin | `fastlogin-sqlite`, `fastlogin-mysql` | Premium flags of existing accounts. |
+| LoginTo | `loginto-sqlite`, `loginto-mysql` | Accounts, registration dates and password hashes. |
+| NavAuth | `navauth-sqlite`, `navauth-mysql`, `navauth-postgresql` | Accounts, premium bindings, password hashes, 2FA secrets, dates and last IP. |
+| LibreLogin / LibreLoginProd | `librelogin-migration-sqlite`, `-mysql`, `-postgresql` | Everything, including 2FA recovery codes and Discord links. |
+
+1. Set `migration.type`, fill in `migration.old-database` and set `migration.on-next-startup = true`.
+2. Restart. The migration logs a summary of read, imported, already present and skipped accounts.
 
 > [!NOTE]
-> Accounts whose password cannot be verified (unsupported hash, or a NavAuth 2FA-only account) are imported **locked**: the name stays reserved and the player data is kept, and an administrator unlocks the account with `/librelogin user setpassword`. The migration ends with a summary of read, imported, already present and skipped accounts.
+> Accounts whose password cannot be verified (an unsupported hash, or a NavAuth account with 2FA only) are imported locked: the name stays reserved and an administrator unlocks the account with `/librelogin user setpassword`. NavAuth's default H2 database has to be converted to SQLite, MySQL or PostgreSQL with NavAuth first.
 
-> [!TIP]
-> NavAuth's default H2 database is not supported directly: first convert it to SQLite, MySQL or PostgreSQL with NavAuth's own database type migration.
+## 💻 Developer API
 
-## Why LibreLogin Next?
-
-| Feature | LibreLogin Next | Legacy LibreLogin | AuthMeReloaded | FastLogin | LoginTo |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Velocity 3.x & 4.x | ✅ Native | 3.x only | Bukkit only | Hook only | Native |
-| Paper 1.13.2 – 26.3 | ✅ Universal | Outdated | Patchy | Patchy | Basic |
-| Redis multi-proxy mesh | ✅ | ❌ | MySQL only | Basic Bungee | ❌ |
-| Fail-closed circuit breaker | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Salted IP privacy & GDPR forget | ✅ | Plaintext | Plaintext | Plaintext | Plaintext |
-| In-game 2FA map projection | ✅ Dynamic QR | Legacy NBT | Chat only | ❌ | Basic |
-| Self-contained shaded jar | ✅ | Runtime downloader | Mixed | Mixed | ✅ |
-| Zero telemetry / tracking | ✅ | Telemetry | Telemetry | Telemetry | ✅ |
-
-## Why is the jar ~41 MB?
-
-Every dependency is **shaded and relocated directly into the jar** instead of being downloaded at runtime.
-
-| | Runtime downloaders | LibreLogin Next |
-|---|---|---|
-| **Size** | ~5 MB stub + 20+ jars downloaded on boot | ~41 MB standalone jar (about 14 MB of it is the Discord bot library) |
-| **Security** | Executes bytecode fetched over the network — exposed to mirror outages, DNS spoofing and compromised repositories. | Nothing is downloaded from Maven mirrors at startup. |
-| **Startup** | Fails to boot if Maven Central or a mirror is slow, down or rate-limited. | Starts reliably in air-gapped, firewalled and Docker environments. |
-| **Classpath** | Libraries injected into the shared classloader can cause `NoSuchMethodError` clashes. | Every library is relocated to `xyz.kyngs.librelogin.lib.*` — no conflicts with other plugins. |
-
-The only network calls are the optional forbidden-password list download (`forbidden-passwords-download`) and the GitHub update check (`check-for-updates`), both can be disabled, plus Discord when the `discord` section is enabled.
-
-## Developer API
-
-The API is published on [JitPack](https://jitpack.io/#samupro-dev/LibreLoginNext). Use `compileOnly`: the classes are provided at runtime by the installed plugin.
+The API is published on [JitPack](https://jitpack.io/#samupro-dev/LibreLoginNext). Add it as `compileOnly`: the installed plugin provides the classes at runtime.
 
 ```kotlin
 repositories {
@@ -303,64 +281,45 @@ dependencies {
 }
 ```
 
-Adventure types in the API are relocated to `xyz.kyngs.librelogin.lib.adventure`.
-
-Both platform bootstraps implement `LibreLoginProvider`, which exposes the `LibreLoginPlugin` instance (events, database, crypto providers and more).
+Both platform bootstraps implement `LibreLoginProvider`, which returns the `LibreLoginPlugin` instance with the event provider, the database provider and the crypto providers. Adventure types in the API are relocated to `xyz.kyngs.librelogin.lib.adventure`.
 
 ```java
 public void hook(LibreLoginPlugin<?, ?> plugin) {
     var events = plugin.getEventProvider();
     var types = events.getTypes();
 
-    // Listen for player authorisations
-    events.subscribe(types.authenticated, event -> {
-        var user = event.getUser();
-        plugin.getLogger().info("Authorized " + user.getLastNickname() + " via " + event.getReason());
-    });
+    events.subscribe(types.authenticated, event ->
+            plugin.getLogger().info(event.getUser().getLastNickname() + " logged in via " + event.getReason()));
 
-    // Audit password changes
     events.subscribe(types.passwordChange, event ->
             plugin.getLogger().warn("Password changed: " + event.getUser().getLastNickname()));
 }
 ```
 
-Available events: `authenticated`, `wrongPassword`, `passwordChange`, `premiumLoginSwitch`, `limboServerChoose`, `lobbyServerChoose`.
+Events: `authenticated`, `wrongPassword`, `passwordChange`, `premiumLoginSwitch`, `limboServerChoose`, `lobbyServerChoose`, `discordLink`.
 
-## Building from source
+## 🔨 Building from source
 
-Requires **JDK 25** (bytecode targets Java 17).
+Building needs **JDK 25**. The jar it produces runs on Java 17.
 
 ```bash
 git clone https://github.com/samupro-dev/LibreLoginNext.git
 cd LibreLoginNext
-./gradlew build shadowJar
+./gradlew build
 ```
 
-The jar is written to `target/LibreLoginNext-<version>.jar`. Run `./gradlew spotlessApply` before opening a pull request.
+`build` runs the tests and the Spotless format check, and writes the plugin to `target/LibreLoginNext-<version>.jar`. Run `./gradlew spotlessApply` before opening a pull request.
 
 | Module | Content |
 |---|---|
-| `API/` | Public API (`xyz.kyngs.librelogin.api`). |
-| `Plugin/` | Paper and Velocity implementations and the shared core. |
-| `Libraries/` | Relocated Adventure and Lettuce bundled in the jar. |
+| `API/` | Public API, `xyz.kyngs.librelogin.api`. |
+| `Plugin/` | Shared core plus the Paper (`xyz.kyngs.librelogin.paper`) and Velocity (`xyz.kyngs.librelogin.velocity`) implementations. |
+| `Libraries/` | Adventure and Lettuce, relocated and bundled in the jar. |
 
-## About the project
+The jar is about 41 MB because every library is shaded and relocated under `xyz.kyngs.librelogin.lib` instead of being downloaded at startup. The SQLite driver, with native libraries for every OS, takes about 12 MB and the Discord libraries about 11 MB.
 
-**From private tool to public standard.** LibreLogin Next started as a private, in-house solution for a high-concurrency Minecraft server. Its architectural changes, security hardening and stability fixes proved useful well beyond that network, so it is now open source — a reliable, modern and maintained authentication plugin without bloat.
+## 📜 Credits and license
 
-- 🤖 **AI-assisted development** — modern workflows with AI-assisted engineering and rigorous auditing speed up features, improve reliability and clear legacy architectural issues faster.
-- 🤝 **Community driven** — pull requests are warmly welcome, whether you fix an edge case, add an integration or improve the docs.
+LibreLogin Next builds on [LibreLoginProd](https://github.com/Navio1430/LibreLoginProd) by Navio1430 and [LibreLogin](https://github.com/kyngs/LibreLogin) by kyngs, with the help of [its contributors](https://github.com/samupro-dev/LibreLoginNext/graphs/contributors). Questions and feedback are welcome on [Discord](https://discord.gg/rD8TZzSYZB).
 
-Questions or feedback? **[Join our Discord](https://discord.gg/rD8TZzSYZB)**.
-
-## Acknowledgments
-
-This project stands on the shoulders of giants:
-
-- **[LibreLoginProd](https://github.com/Navio1430/LibreLoginProd)** by Navio1430 — pioneering support for modern Minecraft versions and network architectures.
-- **[LibreLogin](https://github.com/kyngs/LibreLogin)** by kyngs — the original plugin architecture and security foundation.
-- **[Our contributors](https://github.com/samupro-dev/LibreLoginNext/graphs/contributors)** — everyone who submits pull requests, reports bugs and tests releases.
-
-## License
-
-LibreLogin Next is an open-source fork of LibreLoginProd, licensed under the **Mozilla Public License 2.0** — see [LICENSE](LICENSE).
+Licensed under the [Mozilla Public License 2.0](LICENSE).
