@@ -277,6 +277,8 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
     private HoconMessages messages;
     private AuthenticAuthorizationProvider<P, S> authorizationProvider;
     private CommandProvider<P, S> commandProvider;
+    private final xyz.kyngs.librelogin.common.account.AuthenticAccountManager<P, S> accountManager =
+            new xyz.kyngs.librelogin.common.account.AuthenticAccountManager<>(this);
     private ReadWriteDatabaseProvider databaseProvider;
     private DatabaseConnector<?, ?> databaseConnector;
     private AuthenticEMailHandler eMailHandler;
@@ -700,6 +702,8 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
 
         // After Redis: without the bot, Discord messages go through the node that runs it.
         if (discordManager != null) discordManager.start();
+
+        xyz.kyngs.librelogin.api.LibreLoginApi.set(this);
     }
 
     @SuppressWarnings("unchecked")
@@ -1279,6 +1283,7 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
 
     /** Shuts down database connections, integration listeners, and background executor pools. */
     protected void disable() {
+        xyz.kyngs.librelogin.api.LibreLoginApi.set(null);
         var discord = discordManager;
         discordManager = null;
         if (discord != null) {
@@ -1437,6 +1442,11 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                                         default -> "error.premium-unknown";
                                     }));
         }
+    }
+
+    @Override
+    public xyz.kyngs.librelogin.common.account.AuthenticAccountManager<P, S> getAccountManager() {
+        return accountManager;
     }
 
     @Override

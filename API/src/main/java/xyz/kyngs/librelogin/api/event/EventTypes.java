@@ -12,6 +12,8 @@ import xyz.kyngs.librelogin.api.event.events.LimboServerChooseEvent;
 import xyz.kyngs.librelogin.api.event.events.LobbyServerChooseEvent;
 import xyz.kyngs.librelogin.api.event.events.PasswordChangeEvent;
 import xyz.kyngs.librelogin.api.event.events.PremiumLoginSwitchEvent;
+import xyz.kyngs.librelogin.api.event.events.RegisterEvent;
+import xyz.kyngs.librelogin.api.event.events.UnregisterEvent;
 import xyz.kyngs.librelogin.api.event.events.WrongPasswordEvent;
 
 /**
@@ -49,6 +51,13 @@ public class EventTypes<P, S> {
     /** Fired when a Discord account is linked to or unlinked from an account. */
     public EventType<P, S, DiscordLinkEvent<P, S>> discordLink =
             new EventType<>(DiscordLinkEvent.class);
+
+    /** Fired after a new account is registered. */
+    public EventType<P, S, RegisterEvent<P, S>> register = new EventType<>(RegisterEvent.class);
+
+    /** Fired after an account is unregistered or deleted. */
+    public EventType<P, S, UnregisterEvent<P, S>> unregister =
+            new EventType<>(UnregisterEvent.class);
 
     /** Package-private constructor preventing external instantiation. */
     EventTypes() {}

@@ -8,6 +8,7 @@ package xyz.kyngs.librelogin.api.database;
 
 import java.util.Collection;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 /** Read-only interface for querying user account records from a persistent store. */
 public interface ReadDatabaseProvider {
@@ -50,6 +51,18 @@ public interface ReadDatabaseProvider {
      * @return a collection of matching users
      */
     Collection<User> getByIP(String ip);
+
+    /**
+     * Finds the account linked to a Discord user.
+     *
+     * @param discordId the Discord user ID
+     * @return the linked account, or null if none (always null for providers that do not store
+     *     Discord links)
+     */
+    @Nullable
+    default User getByDiscordId(String discordId) {
+        return null;
+    }
 
     /**
      * Checks whether the underlying database connection is active and responsive.

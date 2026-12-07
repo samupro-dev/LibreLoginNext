@@ -179,6 +179,12 @@ dependencies {
         exclude(group = "club.minnced", module = "opus-java")
         exclude(group = "com.google.crypto.tink", module = "tink")
     }
+    constraints {
+        // JDA 6.7.0 declares OkHttp 5.5.0 and Okio 3.18.1: 5.5.1 blocks compromised eMudhra
+        // intermediate certificates, 3.18.2 restores base64 padding broken in 3.18.1.
+        implementation("com.squareup.okhttp3:okhttp-jvm:5.5.1")
+        implementation("com.squareup.okio:okio:3.18.2")
+    }
 
     // Platform and integration APIs, provided at runtime by the server or other plugins
     compileOnly("com.google.guava:guava:32.1.3-jre")

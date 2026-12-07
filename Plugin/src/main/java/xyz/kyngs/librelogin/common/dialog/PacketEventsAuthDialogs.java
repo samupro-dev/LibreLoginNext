@@ -104,6 +104,7 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
 
     private static final ResourceLocation EXIT = new ResourceLocation(NAMESPACE, "exit");
     private static final ResourceLocation CANCEL = new ResourceLocation(NAMESPACE, "cancel");
+    private static final ResourceLocation CHAT = new ResourceLocation(NAMESPACE, "chat");
     private static final ResourceLocation FORGOT = new ResourceLocation(NAMESPACE, "forgot");
     private static final ResourceLocation BACK = new ResourceLocation(NAMESPACE, "back");
 
@@ -119,6 +120,8 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
     private final Set<UUID> discordWaitWithCode = ConcurrentHashMap.newKeySet();
     // The /link code shown in the required Discord link dialog.
     private final Map<UUID, String> discordLinkCodes = new ConcurrentHashMap<>();
+    // Players who chose chat commands: no login dialog is shown to them again until they leave.
+    private final Set<UUID> chatOnly = ConcurrentHashMap.newKeySet();
     private static final ResourceLocation USE_CODE = new ResourceLocation(NAMESPACE, "use-code");
     private volatile @Nullable PacketListenerCommon registered;
 
@@ -212,6 +215,9 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
     }
 
     private boolean show(P player, Step step, @Nullable TextComponent notice) {
+        var playerId = plugin.getPlatformHandle().getUUIDForPlayer(player);
+        // ConcurrentHashMap sets reject null lookups.
+        if (!step.closable && playerId != null && chatOnly.contains(playerId)) return false;
         var user = playingUser(player);
         if (user == null) return false;
 
@@ -316,6 +322,7 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
         if (step == Step.EMAIL_CODE) {
             buttons.add(button(version, "dialog.email-code.back-button", BACK));
         }
+        if (!step.closable) buttons.add(button(version, "dialog.chat-button", CHAT));
         // Before login the only way out is leaving the server; afterwards the dialog is optional.
         var exit =
                 step.closable
@@ -358,6 +365,7 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
     @Override
     public void forget(UUID uuid) {
         open.remove(uuid);
+        chatOnly.remove(uuid);
         verifiedPasswords.remove(uuid);
         discordWaitWithCode.remove(uuid);
         discordLinkCodes.remove(uuid);
@@ -387,6 +395,20 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
                 verifiedPasswords.remove(uuid);
                 GeneralUtil.runAsync(
                         () -> plugin.getPlatformHandle().kick(player, message("dialog.exit-kick")));
+            }
+            return;
+        }
+        // Acts once: after open.remove further packets find no open step and are ignored.
+        if (key.equals("chat") && !step.closable) {
+            if (open.remove(uuid) != null) {
+                chatOnly.add(uuid);
+                verifiedPasswords.remove(uuid);
+                discordWaitWithCode.remove(uuid);
+                discordLinkCodes.remove(uuid);
+                var user = playingUser(player);
+                if (user != null) user.sendPacket(new WrapperPlayServerClearDialog());
+                GeneralUtil.runAsync(
+                        () -> plugin.getAuthorizationProvider().onDialogDismissed(player));
             }
             return;
         }

@@ -61,16 +61,6 @@ public abstract class AuthenticDatabaseProvider<C extends DatabaseConnector<?, ?
     }
 
     /**
-     * Finds the account linked to a Discord user.
-     *
-     * @param discordId the Discord user ID
-     * @return the account, or null if no account is linked to it
-     */
-    public User getByDiscordId(String discordId) {
-        return null;
-    }
-
-    /**
      * Counts the other accounts using an email address, ignoring case.
      *
      * @param email the email address

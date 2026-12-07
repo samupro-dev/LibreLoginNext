@@ -8,7 +8,7 @@ plugins {
 
 defaultTasks("shadowJar")
 
-version = "0.26.5"
+version = "0.26.6"
 
 subprojects {
     /*

@@ -79,8 +79,11 @@ public class RegisterCommand<P> extends AuthorizationCommand<P> {
                 sender.sendMessage(getMessage("info.registered"));
             }
 
+            // authorize() saves the password on every path, also when an email or Discord step
+            // follows.
             getAuthorizationProvider()
                     .authorize(user, player, AuthenticatedEvent.AuthenticationReason.REGISTER);
+            plugin.getAccountManager().fireRegistered(user, player);
         });
     }
 }

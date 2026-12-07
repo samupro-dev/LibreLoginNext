@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
+import xyz.kyngs.librelogin.api.account.AccountManager;
 import xyz.kyngs.librelogin.api.authorization.AuthorizationProvider;
 import xyz.kyngs.librelogin.api.configuration.Messages;
 import xyz.kyngs.librelogin.api.crypto.CryptoProvider;
@@ -256,6 +257,14 @@ public interface LibreLoginPlugin<P, S> {
      */
     @Nullable
     LimboIntegration<S> getLimboIntegration();
+
+    /**
+     * Gets the account manager, for registering, unregistering and changing passwords with the same
+     * checks and events as the staff commands.
+     *
+     * @return the account manager
+     */
+    AccountManager getAccountManager();
 
     /**
      * Gets the registry of event types available for subscription.

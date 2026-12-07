@@ -74,7 +74,16 @@ public class PaperBootstrap extends JavaPlugin implements LibreLoginProvider<Pla
             libreLogin.enable();
         } catch (Throwable t) {
             enterLockdown(t);
+            return;
         }
+        // Bukkit drops the registration itself when this plugin is disabled.
+        getServer()
+                .getServicesManager()
+                .register(
+                        xyz.kyngs.librelogin.api.LibreLoginPlugin.class,
+                        libreLogin,
+                        this,
+                        org.bukkit.plugin.ServicePriority.Normal);
     }
 
     @Override

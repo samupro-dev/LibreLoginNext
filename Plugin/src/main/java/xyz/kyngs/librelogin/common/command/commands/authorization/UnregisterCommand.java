@@ -106,6 +106,12 @@ public class UnregisterCommand<P> extends Command<P> {
             revokeSessions(user);
             getDatabaseProvider().updateUser(user);
             fireDiscordUnlinked(user, player, oldDiscord);
+            plugin.getAccountManager()
+                    .fireUnregistered(
+                            user,
+                            player,
+                            xyz.kyngs.librelogin.api.event.events.UnregisterEvent.Reason.PLAYER,
+                            false);
 
             plugin.getPlatformHandle().kick(player, getMessage("kick.unregistered"));
         });

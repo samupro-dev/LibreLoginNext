@@ -18,6 +18,7 @@ import xyz.kyngs.librelogin.api.Logger;
 import xyz.kyngs.librelogin.api.configuration.CorruptedConfigurationException;
 import xyz.kyngs.librelogin.api.configuration.Messages;
 import xyz.kyngs.librelogin.common.config.migrate.ConfigurationMigrator;
+import xyz.kyngs.librelogin.common.config.migrate.messages.UpdateChangedDefaultsMigrator;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
 import xyz.kyngs.librelogin.lib.adventure.text.Component;
 import xyz.kyngs.librelogin.lib.adventure.text.TextComponent;
@@ -101,8 +102,8 @@ public class HoconMessages implements Messages {
 """,
                         logger,
                         new ConfigurationMigrator[] {
-                            new xyz.kyngs.librelogin.common.config.migrate.messages
-                                    .UpdateChangedDefaultsMigrator()
+                            UpdateChangedDefaultsMigrator.FROM_0_26_4,
+                            UpdateChangedDefaultsMigrator.FROM_0_26_5
                         });
 
         var parsed = new ConcurrentHashMap<String, TextComponent>();

@@ -876,15 +876,17 @@ public class MessageKeys {
     public static final ConfigurationKey<String> ACTION_BAR_REGISTER =
             new ConfigurationKey<>(
                     "action-bar.register",
-                    "&e/register &b<password> <password>",
-                    "Action bar reminder for registration.",
+                    "&e/register &b<password> <password> &7(%seconds%s)",
+                    "Action bar reminder for registration. %seconds% is the time left (∞ when"
+                            + " seconds-to-authorize is 0).",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> ACTION_BAR_LOGIN =
             new ConfigurationKey<>(
                     "action-bar.login",
-                    "&e/login &b<password>",
-                    "Action bar reminder for login.",
+                    "&e/login &b<password> &7(%seconds%s)",
+                    "Action bar reminder for login. %seconds% is the time left (∞ when"
+                            + " seconds-to-authorize is 0).",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> TOTP_NOT_PROVIDED =
@@ -1402,8 +1404,9 @@ public class MessageKeys {
     public static final ConfigurationKey<String> ACTION_BAR_EMAIL =
             new ConfigurationKey<>(
                     "action-bar.email",
-                    "&e/email set &b<address>",
-                    "Action bar reminder for the required email address.",
+                    "&e/email set &b<address> &7(%seconds%s)",
+                    "Action bar reminder for the required email address. %seconds% is the time left"
+                            + " (∞ when seconds-to-authorize is 0).",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> ERROR_EMAIL_IN_USE =
@@ -1835,8 +1838,9 @@ public class MessageKeys {
     public static final ConfigurationKey<String> ACTION_BAR_DISCORD =
             new ConfigurationKey<>(
                     "action-bar.discord",
-                    "&e/auth link",
-                    "Action bar reminder for the required Discord link.",
+                    "&e/auth link &7(%seconds%s)",
+                    "Action bar reminder for the required Discord link. %seconds% is the time left"
+                            + " (∞ when seconds-to-authorize is 0).",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> BOSS_BAR_DISCORD =
@@ -1972,6 +1976,14 @@ public class MessageKeys {
                     "dialog.exit-button",
                     "<red>Disconnect",
                     "Button that leaves the server from a login or registration dialog.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> DIALOG_CHAT_BUTTON =
+            new ConfigurationKey<>(
+                    "dialog.chat-button",
+                    "Use chat instead",
+                    "Button that closes a login or registration dialog and continues with chat"
+                            + " commands until the player reconnects.",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> DIALOG_EXIT_KICK =

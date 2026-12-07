@@ -3,7 +3,7 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 /*
  * Lettuce bundled with a private, relocated copy of Netty and Reactor.
  *
- * Lettuce 7.8 requires Netty 4.2, while older Paper and Velocity builds load Netty 4.1 first. Only
+ * Lettuce 7 requires Netty 4.2, while older Paper and Velocity builds load Netty 4.1 first. Only
  * Lettuce uses this private copy; the rest of LibreLogin keeps using the server's Netty. Native
  * transports are excluded, so Lettuce runs on the NIO transport.
  */
@@ -22,6 +22,9 @@ configurations.runtimeClasspath {
 
 dependencies {
     implementation("io.lettuce:lettuce-core:7.9.0.RELEASE")
+    // Lettuce 7.9 declares Netty 4.2.17; 4.2.18 - 4.2.20 fix security issues in netty-buffer,
+    // netty-handler and netty-resolver-dns, which are bundled here.
+    implementation(platform("io.netty:netty-bom:4.2.21.Final"))
 }
 
 // Consumed by :Plugin to depend on the relocated jar.

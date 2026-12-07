@@ -10,11 +10,13 @@ import co.aikar.commands.BaseCommand;
 import co.aikar.commands.MessageKeys;
 import java.util.concurrent.CompletionStage;
 import xyz.kyngs.librelogin.api.Logger;
+import xyz.kyngs.librelogin.api.account.AccountException;
 import xyz.kyngs.librelogin.api.configuration.Messages;
 import xyz.kyngs.librelogin.api.crypto.CryptoProvider;
 import xyz.kyngs.librelogin.api.crypto.HashedPassword;
 import xyz.kyngs.librelogin.api.database.ReadWriteDatabaseProvider;
 import xyz.kyngs.librelogin.api.database.User;
+import xyz.kyngs.librelogin.api.premium.PremiumException;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.authorization.AuthenticAuthorizationProvider;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
@@ -223,23 +225,39 @@ public class Command<P> extends BaseCommand {
             sender.sendMessage(getMessage(messageKey));
         }
 
-        var defaultProvider = plugin.getDefaultCryptoProvider();
-        var hash = defaultProvider.createHash(password);
-
-        if (hash == null) {
-            throw new InvalidCommandArgument(getMessage("error.password-too-long"));
+        try {
+            plugin.getAccountManager().applyPassword(user, password);
+        } catch (AccountException e) {
+            throw accountError(e);
         }
-
-        user.setHashedPassword(hash);
-        revokeSessions(user);
     }
 
     /**
-     * Revokes remembered IP sessions after a credential change, so a stale session cannot outlive
-     * the password or 2FA setting it stood in for.
+     * Turns a refused account action into the matching chat error.
      *
-     * @param user the user whose sessions are revoked (persist with {@code updateUser})
+     * @param e the refusal
+     * @param replacements placeholder replacements for the message, such as {@code %name%}
+     * @return the command error to throw
      */
+    protected InvalidCommandArgument accountError(AccountException e, String... replacements) {
+        var key =
+                switch (e.getReason()) {
+                    case INVALID_USERNAME -> "error.invalid-username";
+                    case USERNAME_TAKEN -> "error.occupied-user";
+                    case FORBIDDEN_PASSWORD -> "error.forbidden-password";
+                    case PASSWORD_CONTAINS_SPACES -> "error.password-contains-spaces";
+                    case PASSWORD_TOO_LONG -> "error.password-too-long";
+                    case PLAYER_ONLINE -> "error.player-online";
+                    case PREMIUM_LOOKUP_FAILED ->
+                            e.getCause() instanceof PremiumException premium
+                                            && premium.getIssue()
+                                                    == PremiumException.Issue.THROTTLED
+                                    ? "error.premium-throttled"
+                                    : "error.premium-unknown";
+                };
+        return new InvalidCommandArgument(getMessage(key, replacements));
+    }
+
     /**
      * Checks a password reset code (sent by email or Discord) and sets the new password.
      *
@@ -313,58 +331,26 @@ public class Command<P> extends BaseCommand {
                 });
     }
 
-    /**
-     * Ends remembered IP sessions after a credential change and drops any pending password reset
-     * code. The stored IP stays: it is needed by the per-IP account limit and by staff tools, and a
-     * session without a last authentication is never resumed.
-     *
-     * @param user the account
-     */
+    /** Ends remembered sessions and drops a pending reset code; see the account manager. */
     protected void revokeSessions(User user) {
-        user.setLastAuthentication(null);
-        forgetPendingReset(user);
+        plugin.getAccountManager().revokeSessions(user);
     }
 
-    /**
-     * Drops a pending password reset code: it must not outlive a password, email or account change.
-     *
-     * @param user the account
-     */
+    /** Drops a pending password reset code; see the account manager. */
     protected void forgetPendingReset(User user) {
-        plugin.getAuthorizationProvider().getPasswordResetCache().invalidate(user.getUuid());
+        plugin.getAccountManager().forgetPendingReset(user);
     }
 
-    /**
-     * Clears the Discord link in memory (the caller saves the user), returning the old Discord ID
-     * so the caller can fire the event after saving with {@link #fireDiscordUnlinked}.
-     *
-     * @param user the account
-     * @return the Discord ID that was linked, or null
-     */
+    /** Clears the Discord link in memory; see the account manager. */
     protected @org.jetbrains.annotations.Nullable String clearDiscordLink(User user) {
-        var old = user.getDiscordId();
-        user.setDiscordId(null);
-        user.setDiscordTwoFactorEnabled(false);
-        user.setDiscordLoginAlertsEnabled(false);
-        return old;
+        return plugin.getAccountManager().clearDiscordLink(user);
     }
 
-    /**
-     * Fires the unlink event for a link cleared with {@link #clearDiscordLink}.
-     *
-     * @param user the account
-     * @param player the online player, or null
-     * @param oldDiscordId the Discord ID that was linked, or null (no event then)
-     */
+    /** Fires the unlink event for a link cleared with {@link #clearDiscordLink}. */
     protected void fireDiscordUnlinked(
             User user,
             @org.jetbrains.annotations.Nullable P player,
             @org.jetbrains.annotations.Nullable String oldDiscordId) {
-        if (oldDiscordId == null) return;
-        plugin.getEventProvider()
-                .unsafeFire(
-                        plugin.getEventTypes().discordLink,
-                        new xyz.kyngs.librelogin.common.event.events.AuthenticDiscordLinkEvent<>(
-                                user, player, plugin, oldDiscordId, false));
+        plugin.getAccountManager().fireDiscordUnlinked(user, player, oldDiscordId);
     }
 }

@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import org.jetbrains.annotations.Nullable;
 import xyz.kyngs.librelogin.api.authorization.AuthorizationProvider;
 import xyz.kyngs.librelogin.api.database.User;
 import xyz.kyngs.librelogin.api.event.events.AuthenticatedEvent;
@@ -483,20 +484,32 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
         if (bar != null && audience != null) audience.hideBossBar(bar);
     }
 
-    private void updateBossBar(UUID uuid, P player, Audience audience, String state) {
+    /**
+     * Milliseconds the player has left to authorize.
+     *
+     * @return null when there is no deadline or seconds-to-authorize is disabled
+     */
+    private @Nullable Long millisLeft(UUID uuid) {
         var deadline = deadlines.get(uuid);
-        var limit = plugin.getConfiguration().get(ConfigurationKeys.SECONDS_TO_AUTHORIZE);
-        if (deadline == null || limit <= 0) {
+        if (deadline == null
+                || plugin.getConfiguration().get(ConfigurationKeys.SECONDS_TO_AUTHORIZE) <= 0) {
+            return null;
+        }
+        return Math.max(0, deadline - System.currentTimeMillis());
+    }
+
+    private static String seconds(long millis) {
+        return String.valueOf((millis + 999) / 1000);
+    }
+
+    private void updateBossBar(UUID uuid, P player, Audience audience, String state) {
+        var left = millisLeft(uuid);
+        if (left == null) {
             hideBossBar(uuid, audience);
             return;
         }
-        long left = Math.max(0, deadline - System.currentTimeMillis());
-        var name =
-                plugin.getMessages()
-                        .getMessage(
-                                "boss-bar." + state,
-                                "%seconds%",
-                                String.valueOf((left + 999) / 1000));
+        var limit = plugin.getConfiguration().get(ConfigurationKeys.SECONDS_TO_AUTHORIZE);
+        var name = plugin.getMessages().getMessage("boss-bar." + state, "%seconds%", seconds(left));
         float progress = Math.min(1f, left / (limit * 1000f));
         // Under the lock authorize() and onExit() use: a bar is never shown again after either.
         synchronized (stateLock) {
@@ -567,20 +580,36 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
             } else {
                 hideBossBar(uuid, audience);
             }
-            if (actionBar && !dialog) sendActionBar(state(uuid, registered), audience);
+            if (actionBar && !dialog) sendActionBar(uuid, state(uuid, registered), audience);
         });
     }
 
     /**
-     * Sends the appropriate action bar notification depending on registration status.
-     *
-     * @param registered whether the user is already registered
-     * @param audience the player's audience
+     * Sends the action bar reminder for the player's current step, with %seconds% set to the time
+     * left ("∞" when seconds-to-authorize is disabled).
      */
-    private void sendActionBar(String state, Audience audience) {
-        if (audience != null && plugin.getConfiguration().get(ConfigurationKeys.USE_ACTION_BAR)) {
-            audience.sendActionBar(plugin.getMessages().getMessage("action-bar." + state));
-        }
+    private void sendActionBar(UUID uuid, String state, Audience audience) {
+        var left = millisLeft(uuid);
+        audience.sendActionBar(
+                plugin.getMessages()
+                        .getMessage(
+                                "action-bar." + state,
+                                "%seconds%",
+                                left == null ? "∞" : seconds(left)));
+    }
+
+    /**
+     * Sends the chat prompt and title again after the player swapped a login dialog for chat
+     * commands; the action bar and boss bar resume on their own once no dialog is open.
+     *
+     * @param player the player who closed the dialog
+     */
+    public void onDialogDismissed(P player) {
+        var uuid = platformHandle.getUUIDForPlayer(player);
+        if (uuid == null) return;
+        var registered = unAuthorized.get(uuid);
+        if (registered == null || plugin.getPlayerForUUID(uuid) != player) return;
+        sendInfoMessage(state(uuid, registered), platformHandle.getAudienceForPlayer(player), true);
     }
 
     /**

@@ -26,7 +26,6 @@ import xyz.kyngs.librelogin.api.event.events.AuthenticatedEvent;
 import xyz.kyngs.librelogin.api.event.events.WrongPasswordEvent.AuthenticationSource;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
-import xyz.kyngs.librelogin.common.database.AuthenticDatabaseProvider;
 import xyz.kyngs.librelogin.common.event.events.AuthenticDiscordLinkEvent;
 import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.common.redis.RedisPubSubHandler;
@@ -330,9 +329,7 @@ public class DiscordManager<P, S> {
     }
 
     private @Nullable User findByDiscordId(String discordId) {
-        return plugin.getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider
-                ? provider.getByDiscordId(discordId)
-                : null;
+        return plugin.getDatabaseProvider().getByDiscordId(discordId);
     }
 
     /** Links if this node holds the code; null when the code is not known here. */

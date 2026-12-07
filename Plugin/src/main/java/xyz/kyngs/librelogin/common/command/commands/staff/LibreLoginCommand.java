@@ -22,20 +22,19 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadInfo;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.concurrent.CompletionStage;
+import xyz.kyngs.librelogin.api.account.AccountException;
 import xyz.kyngs.librelogin.api.configuration.CorruptedConfigurationException;
 import xyz.kyngs.librelogin.api.database.User;
 import xyz.kyngs.librelogin.api.event.events.AuthenticatedEvent;
+import xyz.kyngs.librelogin.api.event.events.UnregisterEvent;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.database.AuthenticDatabaseProvider;
-import xyz.kyngs.librelogin.common.database.AuthenticUser;
-import xyz.kyngs.librelogin.common.event.events.AuthenticPasswordChangeEvent;
 import xyz.kyngs.librelogin.common.event.events.AuthenticPremiumLoginSwitchEvent;
 import xyz.kyngs.librelogin.common.listener.AuthenticListeners;
 import xyz.kyngs.librelogin.common.server.AuthenticServerHandler;
@@ -577,19 +576,11 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
 
             audience.sendMessage(getMessage("info.editing"));
 
-            user.setHashedPassword(null);
-            user.setSecret(null);
-            user.setRecoveryCodes(null);
-            user.setIp(null);
-            user.setLastAuthentication(null);
-            user.setPremiumUUID(null);
-            // The name can now be registered by someone else; the old recovery address must
-            // not keep access to it through /email reset.
-            user.setEmail(null);
-            var oldDiscord = clearDiscordLink(user);
-            forgetPendingReset(user);
-            getDatabaseProvider().updateUser(user);
-            fireDiscordUnlinked(user, null, oldDiscord);
+            try {
+                plugin.getAccountManager().unregisterNow(user, UnregisterEvent.Reason.STAFF);
+            } catch (AccountException e) {
+                throw accountError(e);
+            }
 
             audience.sendMessage(getMessage("info.edited"));
         });
@@ -616,6 +607,8 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
 
             forgetPendingReset(user);
             getDatabaseProvider().deleteUser(user);
+            plugin.getAccountManager()
+                    .fireUnregistered(user, null, UnregisterEvent.Reason.STAFF, true);
 
             audience.sendMessage(getMessage("info.deleted"));
         });
@@ -646,6 +639,8 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
 
             forgetPendingReset(user);
             getDatabaseProvider().deleteUser(user);
+            plugin.getAccountManager()
+                    .fireUnregistered(user, player, UnregisterEvent.Reason.STAFF, true);
 
             audience.sendMessage(getMessage("info.user-forgotten", "%name%", name));
         });
@@ -706,6 +701,10 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
             audience.sendMessage(getMessage("info.editing"));
 
             user.setPremiumUUID(null);
+            plugin.getEventProvider()
+                    .unsafeFire(
+                            plugin.getEventTypes().premiumLoginSwitch,
+                            new AuthenticPremiumLoginSwitchEvent<>(user, player, plugin));
             getDatabaseProvider().updateUser(user);
 
             audience.sendMessage(getMessage("info.edited"));
@@ -730,41 +729,13 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     @CommandCompletion("%autocomplete.user-register")
     public CompletionStage<Void> onUserRegister(Audience audience, String name, String password) {
         return runAsync(() -> {
-            requireNoSpaces(password);
-            // Same rules as /register: forbidden and too short passwords are refused.
-            if (!plugin.validPassword(password)) {
-                throw new InvalidCommandArgument(getMessage("error.forbidden-password"));
-            }
             audience.sendMessage(getMessage("info.registering"));
 
-            var user = getDatabaseProvider().getByName(name);
-
-            if (user != null) {
-                throw new InvalidCommandArgument(getMessage("error.occupied-user"));
+            try {
+                plugin.getAccountManager().registerNow(name, password);
+            } catch (AccountException e) {
+                throw accountError(e, "%name%", name);
             }
-
-            var hashedPassword = plugin.getDefaultCryptoProvider().createHash(password);
-
-            if (hashedPassword == null) {
-                throw new InvalidCommandArgument(getMessage("error.password-too-long"));
-            }
-            var premiumUser = plugin.getUserOrThrowICA(name);
-            user =
-                    new AuthenticUser(
-                            plugin.generateNewUUID(
-                                    name, premiumUser == null ? null : premiumUser.uuid()),
-                            null,
-                            hashedPassword,
-                            name,
-                            Timestamp.valueOf(LocalDateTime.now()),
-                            Timestamp.valueOf(LocalDateTime.now()),
-                            null,
-                            null,
-                            Timestamp.valueOf(LocalDateTime.now()),
-                            null,
-                            null);
-
-            getDatabaseProvider().insertUser(user);
 
             audience.sendMessage(getMessage("info.registered"));
         });
@@ -895,20 +866,17 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     public CompletionStage<Void> onUserSetPassword(
             Audience audience, String name, String password) {
         return runAsync(() -> {
-            requireNoSpaces(password);
             var user = getUserOtherWiseInform(name);
-            var old = user.getHashedPassword();
 
-            setPassword(audience, user, password, "info.editing");
+            audience.sendMessage(getMessage("info.editing"));
 
-            getDatabaseProvider().updateUser(user);
+            try {
+                plugin.getAccountManager().setPasswordNow(user, password, null);
+            } catch (AccountException e) {
+                throw accountError(e);
+            }
 
             audience.sendMessage(getMessage("info.edited"));
-
-            plugin.getEventProvider()
-                    .unsafeFire(
-                            plugin.getEventTypes().passwordChange,
-                            new AuthenticPasswordChangeEvent<>(user, null, plugin, old));
         });
     }
 
@@ -999,13 +967,6 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
                                                 alt.getLastSeen().toLocalDateTime())));
             }
         });
-    }
-
-    // /login reads the password as a single word, so a password with spaces could never be used.
-    private void requireNoSpaces(String password) {
-        if (password.chars().anyMatch(Character::isWhitespace)) {
-            throw new InvalidCommandArgument(getMessage("error.password-contains-spaces"));
-        }
     }
 
     /**

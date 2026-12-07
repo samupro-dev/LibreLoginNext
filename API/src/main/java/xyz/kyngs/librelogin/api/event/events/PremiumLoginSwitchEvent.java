@@ -17,4 +17,15 @@ import xyz.kyngs.librelogin.api.event.PlayerBasedEvent;
  * @param <P> the platform-specific player type
  * @param <S> the platform-specific server type
  */
-public interface PremiumLoginSwitchEvent<P, S> extends PlayerBasedEvent<P, S> {}
+public interface PremiumLoginSwitchEvent<P, S> extends PlayerBasedEvent<P, S> {
+
+    /**
+     * Whether premium autologin was turned on (true) or off (false).
+     *
+     * @return true if the account is now premium
+     */
+    default boolean isEnabled() {
+        var user = getUser();
+        return user != null && user.getPremiumUUID() != null;
+    }
+}
