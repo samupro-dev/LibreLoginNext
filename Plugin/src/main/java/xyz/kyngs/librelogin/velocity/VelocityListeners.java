@@ -361,6 +361,16 @@ public class VelocityListeners
                                         builder.matchLiteral("%reason%").replacement(reason)));
         var player = event.getPlayer();
 
+        if (!plugin.getConfiguration().get(ConfigurationKeys.HANDLE_BACKEND_KICKS)) {
+            // Leave the result to Velocity and other plugins, but never send a logged-in player
+            // to a limbo.
+            if (event.getResult() instanceof KickedFromServerEvent.RedirectPlayer redirect
+                    && plugin.getServerHandler().getLimboServers().contains(redirect.getServer())) {
+                event.setResult(KickedFromServerEvent.DisconnectPlayer.create(message));
+            }
+            return null;
+        }
+
         if (event.kickedDuringServerConnect()) {
             event.setResult(KickedFromServerEvent.Notify.create(message));
             return null;

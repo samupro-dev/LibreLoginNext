@@ -89,6 +89,17 @@ public final class ConfigurationKeys {
                     """,
                     ConfigurateHelper::getBoolean);
 
+    public static final ConfigurationKey<Boolean> HANDLE_BACKEND_KICKS =
+            new ConfigurationKey<>(
+                    "handle-backend-kicks",
+                    true,
+                    """
+                    (Proxy Only) Should LibreLogin decide what happens to logged-in players kicked from a backend server?
+                    Set to false to leave it to Velocity (the "try" list) or to fallback/balancer plugins; "fallback" is then ignored.
+                    Logged-in players are never sent to a limbo server. Players who are not logged in are always disconnected.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
     public static final ConfigurationKey<Boolean> REMEMBER_LAST_SERVER =
             new ConfigurationKey<>(
                     "remember-last-server",
