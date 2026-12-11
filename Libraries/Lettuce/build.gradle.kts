@@ -24,7 +24,7 @@ dependencies {
     implementation("io.lettuce:lettuce-core:7.9.0.RELEASE")
     // Lettuce 7.9 declares Netty 4.2.17; 4.2.18 - 4.2.20 fix security issues in netty-buffer,
     // netty-handler and netty-resolver-dns, which are bundled here.
-    implementation(platform("io.netty:netty-bom:4.2.21.Final"))
+    implementation(platform("io.netty:netty-bom:4.2.22.Final"))
 }
 
 // Consumed by :Plugin to depend on the relocated jar.

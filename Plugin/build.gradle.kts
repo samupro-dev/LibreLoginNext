@@ -142,8 +142,8 @@ dependencies {
     implementation(project(":API"))
 
     // Velocity (annotation processor generates velocity-plugin.json)
-    annotationProcessor("com.velocitypowered:velocity-api:4.3.1")
-    compileOnly("com.velocitypowered:velocity-api:4.3.1")
+    annotationProcessor("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
+    compileOnly("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
 
     // Redis client, relocated in :Lettuce together with its own Netty and Reactor
     implementation(project(path = ":Lettuce", configuration = "relocated"))
@@ -152,7 +152,7 @@ dependencies {
     implementation("com.zaxxer:HikariCP:7.1.0")
     implementation("org.mariadb.jdbc:mariadb-java-client:4.0.0")
     implementation("org.postgresql:postgresql:42.7.15")
-    implementation("org.xerial:sqlite-jdbc:3.54.1.0")
+    implementation("org.xerial:sqlite-jdbc:3.55.0.0")
 
     // Command framework
     implementation("co.aikar:acf-velocity:0.5.1-SNAPSHOT")
@@ -189,7 +189,7 @@ dependencies {
     // Platform and integration APIs, provided at runtime by the server or other plugins
     compileOnly("com.google.guava:guava:32.1.3-jre")
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
-    compileOnly("com.github.retrooper:packetevents-spigot:2.14.0")
+    compileOnly("com.github.retrooper:packetevents-spigot:2.15.0")
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
     compileOnly("net.luckperms:api:5.5")
     compileOnly("org.apache.logging.log4j:log4j-core:2.26.1")
@@ -199,7 +199,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // PacketEvents types used by the 2FA map projector tests
-    testImplementation("com.github.retrooper:packetevents-spigot:2.14.0")
+    testImplementation("com.github.retrooper:packetevents-spigot:2.15.0")
     // Platform-provided libraries; Gson 2.8.0 is the oldest version shipped by a supported server
     testRuntimeOnly("com.google.guava:guava:32.1.3-jre")
     testRuntimeOnly("com.google.code.gson:gson:2.8.0")
