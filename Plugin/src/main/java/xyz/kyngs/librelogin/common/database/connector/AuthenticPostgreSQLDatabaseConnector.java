@@ -56,9 +56,9 @@ public class AuthenticPostgreSQLDatabaseConnector
                         + ":"
                         + get(Configuration.PORT)
                         + "/"
-                        + get(Configuration.NAME)
-                        + "?sslmode="
-                        + sslMode);
+                        + get(Configuration.NAME));
+        // sslmode only as a property: in the URL it would override properties {} (pgjdbc gives
+        // URL parameters priority), and properties {} is documented to override it.
         get(Configuration.PROPERTIES).forEach(hikariConfig::addDataSourceProperty);
         hikariConfig.setMaximumPoolSize(get(Configuration.POOL_SIZE));
         hikariConfig.setMaxLifetime(get(Configuration.MAX_LIFE_TIME));

@@ -11,6 +11,7 @@ import com.password4j.Hash;
 import com.password4j.Password;
 import com.password4j.types.Hmac;
 import org.jetbrains.annotations.Nullable;
+import xyz.kyngs.librelogin.api.Logger;
 import xyz.kyngs.librelogin.api.crypto.CryptoProvider;
 import xyz.kyngs.librelogin.api.crypto.HashedPassword;
 
@@ -26,13 +27,17 @@ public class PBKDF2CryptoProvider implements CryptoProvider {
     private static final int DEFAULT_ITERATIONS = 310000;
     private static final int DEFAULT_KEY_LENGTH = 32; // 256 bits
 
+    private final Logger logger;
     private final CompressedPBKDF2Function defaultFunction;
 
     /**
      * Constructs a new {@code PBKDF2CryptoProvider} using HMAC-SHA256 and OWASP standard
      * iterations.
+     *
+     * @param logger reports hashing failures (never the password or the hash)
      */
-    public PBKDF2CryptoProvider() {
+    public PBKDF2CryptoProvider(Logger logger) {
+        this.logger = logger;
         this.defaultFunction =
                 CompressedPBKDF2Function.getInstance(
                         Hmac.SHA256, DEFAULT_ITERATIONS, DEFAULT_KEY_LENGTH);
@@ -48,6 +53,7 @@ public class PBKDF2CryptoProvider implements CryptoProvider {
             Hash hash = Password.hash(password).with(defaultFunction);
             return new HashedPassword(hash.getResult(), null, getIdentifier());
         } catch (Exception e) {
+            logger.warn("Failed to create a PBKDF2 hash: {}", e.toString());
             return null;
         }
     }
@@ -71,6 +77,7 @@ public class PBKDF2CryptoProvider implements CryptoProvider {
             }
             return Password.check(input, hash).with(defaultFunction);
         } catch (Exception e) {
+            logger.warn("Failed to verify a PBKDF2 password hash: {}", e.toString());
             return false;
         }
     }

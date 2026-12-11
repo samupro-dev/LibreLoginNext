@@ -11,6 +11,7 @@ import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.AUTO_PURGE_IN
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.DEFAULT_CRYPTO_PROVIDER;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.IP_ATTEMPTS_EXPIRE_MILLIS;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.IP_LIMIT;
+import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.IP_STORAGE_MODE;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MAIL_MAX_ACCOUNTS_PER_EMAIL;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MAIL_PORT;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MAX_IP_LOGIN_ATTEMPTS;
@@ -20,6 +21,7 @@ import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MILLISECONDS_
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MINIMUM_PASSWORD_LENGTH;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.MINIMUM_USERNAME_LENGTH;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.NEW_UUID_CREATOR;
+import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.PASSWORD_REGEX;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.PROFILE_CONFLICT_RESOLUTION_STRATEGY;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.REDIS_DATABASE;
 import static xyz.kyngs.librelogin.common.config.ConfigurationKeys.REDIS_HEARTBEAT_INTERVAL_SECONDS;
@@ -35,6 +37,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import xyz.kyngs.librelogin.api.crypto.CryptoProvider;
 import xyz.kyngs.librelogin.common.config.key.ConfigurationKey;
 import xyz.kyngs.librelogin.common.crypto.VerifyOnlyCryptoProvider;
@@ -83,6 +87,29 @@ public final class ConfigurationValidator {
                 NewUUIDCreator.valueOf(uuidCreator.trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 problems.add(NEW_UUID_CREATOR.key() + ": must be CRACKED, MOJANG or RANDOM");
+            }
+        }
+
+        // Any other value would silently store IP addresses in plain text.
+        var ipMode = read(helper, IP_STORAGE_MODE, problems);
+        if (ipMode != null) {
+            var mode = ipMode.trim().toUpperCase(Locale.ROOT);
+            if (!mode.equals("PLAIN") && !mode.equals("HASHED")) {
+                problems.add(IP_STORAGE_MODE.key() + ": must be PLAIN or HASHED");
+            }
+        }
+
+        // At use time an invalid expression only disables the password policy.
+        var regex = read(helper, PASSWORD_REGEX, problems);
+        if (regex != null && !regex.isBlank()) {
+            try {
+                Pattern.compile(regex);
+            } catch (PatternSyntaxException e) {
+                problems.add(
+                        PASSWORD_REGEX.key()
+                                + ": invalid regular expression ("
+                                + e.getDescription()
+                                + ")");
             }
         }
 

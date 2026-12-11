@@ -58,13 +58,6 @@ public abstract class LogFilter {
             return true;
         }
 
-        // Suppress benign legacy warnings if encountered
-        if (message.contains(
-                        "Plugin listener xyz.kyngs.librelogin.bungeecord.BungeeCordListener took")
-                || message.contains("Duplicate key name")) {
-            return false;
-        }
-
         // Every server log line passes here: skip the regex unless the line mentions a command.
         if (message.indexOf("ommand") < 0 && message.indexOf("OMMAND") < 0) {
             return true;

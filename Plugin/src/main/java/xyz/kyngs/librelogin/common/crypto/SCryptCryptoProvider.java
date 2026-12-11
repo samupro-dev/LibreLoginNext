@@ -10,6 +10,7 @@ import com.password4j.Hash;
 import com.password4j.Password;
 import com.password4j.ScryptFunction;
 import org.jetbrains.annotations.Nullable;
+import xyz.kyngs.librelogin.api.Logger;
 import xyz.kyngs.librelogin.api.crypto.CryptoProvider;
 import xyz.kyngs.librelogin.api.crypto.HashedPassword;
 
@@ -27,10 +28,16 @@ public class SCryptCryptoProvider implements CryptoProvider {
     private static final int DEFAULT_PARALLELIZATION = 1; // p
     private static final int DEFAULT_KEY_LENGTH = 32; // dkLen
 
+    private final Logger logger;
     private final ScryptFunction defaultFunction;
 
-    /** Constructs a new {@code SCryptCryptoProvider} with standard OWASP-recommended parameters. */
-    public SCryptCryptoProvider() {
+    /**
+     * Constructs a new {@code SCryptCryptoProvider} with standard OWASP-recommended parameters.
+     *
+     * @param logger reports hashing failures (never the password or the hash)
+     */
+    public SCryptCryptoProvider(Logger logger) {
+        this.logger = logger;
         this.defaultFunction =
                 ScryptFunction.getInstance(
                         DEFAULT_WORK_FACTOR,
@@ -49,6 +56,7 @@ public class SCryptCryptoProvider implements CryptoProvider {
             Hash hash = Password.hash(password).with(defaultFunction);
             return new HashedPassword(hash.getResult(), null, getIdentifier());
         } catch (Exception e) {
+            logger.warn("Failed to create a SCrypt hash: {}", e.toString());
             return null;
         }
     }
@@ -72,6 +80,7 @@ public class SCryptCryptoProvider implements CryptoProvider {
             }
             return Password.check(input, hash).with(defaultFunction);
         } catch (Exception e) {
+            logger.warn("Failed to verify a SCrypt password hash: {}", e.toString());
             return false;
         }
     }

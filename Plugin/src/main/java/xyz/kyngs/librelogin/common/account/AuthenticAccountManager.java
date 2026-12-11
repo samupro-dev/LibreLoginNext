@@ -212,6 +212,8 @@ public class AuthenticAccountManager<P, S> implements AccountManager {
      */
     public void forgetPendingReset(User user) {
         plugin.getAuthorizationProvider().getPasswordResetCache().invalidate(user.getUuid());
+        var discord = plugin.getDiscordManager();
+        if (discord != null) discord.forgetLinkCode(user.getUuid());
     }
 
     /**

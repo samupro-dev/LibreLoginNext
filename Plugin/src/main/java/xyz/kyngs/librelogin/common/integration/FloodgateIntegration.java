@@ -8,8 +8,6 @@ package xyz.kyngs.librelogin.common.integration;
 
 import java.util.UUID;
 import org.geysermc.floodgate.api.FloodgateApi;
-import org.geysermc.floodgate.api.player.FloodgatePlayer;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Integration wrapper for GeyserMC's Floodgate API, providing bedrock player detection and player
@@ -35,22 +33,5 @@ public class FloodgateIntegration {
      */
     public boolean isFloodgateId(UUID uuid) {
         return api.isFloodgatePlayer(uuid);
-    }
-
-    /**
-     * Resolves an online {@link FloodgatePlayer} instance by their case-corrected username.
-     *
-     * @param username the target username
-     * @return the matching {@link FloodgatePlayer}, or null if not found
-     */
-    @Nullable
-    public FloodgatePlayer getPlayer(String username) {
-        for (FloodgatePlayer floodgatePlayer : api.getPlayers()) {
-            if (floodgatePlayer.getCorrectUsername().equals(username)) {
-                return floodgatePlayer;
-            }
-        }
-
-        return null;
     }
 }

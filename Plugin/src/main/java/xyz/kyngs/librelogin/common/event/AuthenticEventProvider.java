@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 import xyz.kyngs.librelogin.api.event.Event;
 import xyz.kyngs.librelogin.api.event.EventProvider;
 import xyz.kyngs.librelogin.api.event.EventType;
+import xyz.kyngs.librelogin.api.event.EventTypes;
 import xyz.kyngs.librelogin.common.AuthenticHandler;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 
@@ -28,6 +29,8 @@ public class AuthenticEventProvider<P, S> extends AuthenticHandler<P, S>
         implements EventProvider<P, S> {
 
     private final Map<EventType<P, S, ?>, Set<Consumer<Event<P, S>>>> listeners;
+    // EventType equality is by class, so one shared instance serves every caller.
+    private final EventTypes<P, S> types = EventProvider.super.getTypes();
 
     /**
      * Constructs a new event provider bound to the specified plugin instance.
@@ -37,6 +40,11 @@ public class AuthenticEventProvider<P, S> extends AuthenticHandler<P, S>
     public AuthenticEventProvider(AuthenticLibreLogin<P, S> plugin) {
         super(plugin);
         this.listeners = new ConcurrentHashMap<>();
+    }
+
+    @Override
+    public EventTypes<P, S> getTypes() {
+        return types;
     }
 
     @Override

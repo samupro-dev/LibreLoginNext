@@ -76,6 +76,11 @@ final class KeyExchangeLogin {
                         != null;
     }
 
+    /** Whether a Key packet was sent to this connection and its answer is still awaited. */
+    boolean hasKeyRequest(InetSocketAddress address) {
+        return keyRequests.getIfPresent(address) != null;
+    }
+
     void forget(InetSocketAddress address) {
         keyRequests.invalidate(address);
         pendingEncryption.invalidate(address);
@@ -132,7 +137,9 @@ final class KeyExchangeLogin {
         }
 
         try {
-            if (!listeners.hasJoined(request.username(), keys.serverId(), address.getAddress())) {
+            var clientAddress = ProtocolUtil.clientAddress(event.getChannel(), address);
+            if (!listeners.hasJoined(
+                    request.username(), keys.serverId(), clientAddress.getAddress())) {
                 listeners.kick("kick.invalid-session", "Invalid session", user);
                 return;
             }

@@ -16,7 +16,10 @@ import co.aikar.commands.annotation.Optional;
 import co.aikar.commands.annotation.Private;
 import co.aikar.commands.annotation.Single;
 import co.aikar.commands.annotation.Syntax;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
 import xyz.kyngs.librelogin.api.event.events.AuthenticatedEvent;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
@@ -41,6 +44,8 @@ public class RegisterCommand<P> extends AuthorizationCommand<P> {
         super(plugin);
     }
 
+    private final Set<UUID> registering = ConcurrentHashMap.newKeySet();
+
     /**
      * Handles user registration execution.
      *
@@ -58,32 +63,40 @@ public class RegisterCommand<P> extends AuthorizationCommand<P> {
             var player = getPlayer(sender);
             checkUnauthorized(player);
             var user = getUser(player);
-
-            if (user.isRegistered()) {
-                throw new InvalidCommandArgument(getMessage("error.already-registered"));
+            // The hash is slow and isRegistered() is checked before it: a second concurrent
+            // attempt (chat plus dialog) would register twice.
+            if (!registering.add(user.getUuid())) {
+                throw new InvalidCommandArgument(getMessage("error.throttle"));
             }
+            try {
+                if (user.isRegistered()) {
+                    throw new InvalidCommandArgument(getMessage("error.already-registered"));
+                }
 
-            boolean requireConfirmation =
-                    plugin.getConfiguration().get(REQUIRE_PASSWORD_CONFIRMATION);
-            if (requireConfirmation) {
-                if (passwordRepeat == null || !password.contentEquals(passwordRepeat)) {
+                boolean requireConfirmation =
+                        plugin.getConfiguration().get(REQUIRE_PASSWORD_CONFIRMATION);
+                if (requireConfirmation) {
+                    if (passwordRepeat == null || !password.contentEquals(passwordRepeat)) {
+                        throw new InvalidCommandArgument(getMessage("error.password-not-match"));
+                    }
+                } else if (passwordRepeat != null && !password.contentEquals(passwordRepeat)) {
                     throw new InvalidCommandArgument(getMessage("error.password-not-match"));
                 }
-            } else if (passwordRepeat != null && !password.contentEquals(passwordRepeat)) {
-                throw new InvalidCommandArgument(getMessage("error.password-not-match"));
+
+                setPassword(sender, user, password, "info.registering");
+
+                if (!getMessages().isEmpty("info.registered")) {
+                    sender.sendMessage(getMessage("info.registered"));
+                }
+
+                // authorize() saves the password on every path, also when an email or Discord step
+                // follows.
+                getAuthorizationProvider()
+                        .authorize(user, player, AuthenticatedEvent.AuthenticationReason.REGISTER);
+                plugin.getAccountManager().fireRegistered(user, player);
+            } finally {
+                registering.remove(user.getUuid());
             }
-
-            setPassword(sender, user, password, "info.registering");
-
-            if (!getMessages().isEmpty("info.registered")) {
-                sender.sendMessage(getMessage("info.registered"));
-            }
-
-            // authorize() saves the password on every path, also when an email or Discord step
-            // follows.
-            getAuthorizationProvider()
-                    .authorize(user, player, AuthenticatedEvent.AuthenticationReason.REGISTER);
-            plugin.getAccountManager().fireRegistered(user, player);
         });
     }
 }

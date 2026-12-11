@@ -177,7 +177,7 @@ public final class ConfigurationKeys {
                     60,
                     """
                     Maximum duration in seconds allowed for a player to complete /login or /register before being disconnected.
-                    Set to -1 to disable.
+                    Set to 0 or -1 to disable.
                     """,
                     ConfigurateHelper::getInt);
 

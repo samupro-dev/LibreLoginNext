@@ -13,6 +13,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
+import com.github.retrooper.packetevents.netty.channel.ChannelHelper;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.util.adventure.AdventureSerializer;
 import com.github.retrooper.packetevents.util.reflection.Reflection;
@@ -20,6 +21,8 @@ import com.github.retrooper.packetevents.wrapper.login.client.WrapperLoginClient
 import com.github.retrooper.packetevents.wrapper.login.client.WrapperLoginClientLoginStart;
 import com.github.retrooper.packetevents.wrapper.login.server.WrapperLoginServerDisconnect;
 import com.github.retrooper.packetevents.wrapper.login.server.WrapperLoginServerEncryptionRequest;
+import io.netty.channel.Channel;
+import io.netty.util.AttributeKey;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -30,6 +33,10 @@ import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
@@ -39,6 +46,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.SignatureException;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
@@ -88,6 +96,9 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         implements Listener {
 
     private static volatile EncryptionMethods encryptionMethods;
+    // Shared: keeps the TLS connection to the session server alive between logins.
+    private static final HttpClient SESSION_HTTP =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private static final Object ENCRYPT_LOCK = new Object();
 
     /**
@@ -110,6 +121,21 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
     private final Cache<UUID, User> readOnlyUserCache;
     private final Cache<UUID, Location> spawnLocationCache;
     private final Cache<UUID, Location> joinedWhileDead;
+    // Original location of players who quit before logging in; null before 1.14
+    private final @Nullable OriginStore originStore;
+    // Joins refused while choosing the spawn location; enforced at join, where the player exists.
+    private final Cache<UUID, String> refusedJoins =
+            Caffeine.newBuilder()
+                    .expireAfterWrite(10, TimeUnit.MINUTES)
+                    .maximumSize(10_000)
+                    .build();
+    // Each handshake step is queued at most once per connection; a repeat closes it.
+    private static final AttributeKey<Boolean> LOGIN_START_QUEUED =
+            AttributeKey.valueOf("librelogin_login_start_queued");
+    private static final AttributeKey<Boolean> KEY_RESPONSE_QUEUED =
+            AttributeKey.valueOf("librelogin_key_response_queued");
+    private static final AttributeKey<Boolean> OPTIONS_APPLIED_QUEUED =
+            AttributeKey.valueOf("librelogin_options_applied_queued");
     // Exact (case-insensitive) names of online players, readable from Netty and worker threads.
     // Bukkit#getPlayer(String) is a prefix match and is not safe off the main thread.
     private final Set<String> onlineNames = ConcurrentHashMap.newKeySet();
@@ -149,6 +175,7 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
                         .expireAfterWrite(10, TimeUnit.MINUTES)
                         .maximumSize(10_000)
                         .build();
+        originStore = OriginStore.supported() ? new OriginStore(plugin.getBootstrap()) : null;
         joinedWhileDead =
                 Caffeine.newBuilder()
                         .expireAfterWrite(2, TimeUnit.MINUTES)
@@ -193,8 +220,17 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        onlineNames.remove(event.getPlayer().getName().toLowerCase(Locale.ROOT));
-        onPlayerDisconnect(event.getPlayer());
+        var player = event.getPlayer();
+        if (originStore != null && !plugin.getAuthorizationProvider().isAuthorized(player)) {
+            // Saved with the player data after this event; the cache alone is lost after 10
+            // minutes or a restart, and the player is saved in limbo.
+            var origin = spawnLocationCache.getIfPresent(player.getUniqueId());
+            if (origin != null) {
+                originStore.save(player, origin);
+            }
+        }
+        onlineNames.remove(player.getName().toLowerCase(Locale.ROOT));
+        onPlayerDisconnect(player);
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
@@ -217,6 +253,14 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         onlineNames.add(player.getName().toLowerCase(Locale.ROOT));
         var puuid = player.getUniqueId();
 
+        var refused = refusedJoins.getIfPresent(puuid);
+        if (refused != null) {
+            refusedJoins.invalidate(puuid);
+            readOnlyUserCache.invalidate(puuid);
+            PaperUtil.kickPlayerSafe(player, plugin.getMessages().getMessage(refused));
+            return;
+        }
+
         var data = readOnlyUserCache.getIfPresent(puuid);
         if (data == null && !plugin.fromFloodgate(player.getUniqueId())) {
             PaperUtil.kickPlayerSafe(
@@ -225,6 +269,12 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         }
 
         readOnlyUserCache.invalidate(puuid);
+        if (originStore != null) {
+            var origin = originStore.take(player);
+            if (origin != null && spawnLocationCache.getIfPresent(puuid) == null) {
+                spawnLocationCache.put(puuid, origin);
+            }
+        }
         if (player.isDead()) {
             spawnLocationCache.invalidate(puuid);
             player.spigot().respawn();
@@ -289,19 +339,15 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
      */
     public Location onChooseSpawnLocation(
             UUID puuid, Location eventSpawnLocation, boolean isNewPlayer) {
+        // A kick scheduled from here could miss the player: on 1.21.9+ this runs while the
+        // player is still in the configuration phase. The refusal is enforced in onJoin.
         var ip = ipCache.getIfPresent(puuid);
         if (ip == null) {
-            Bukkit.getScheduler()
-                    .runTask(
-                            plugin.getBootstrap(),
-                            () -> {
-                                var p = plugin.getPlayerForUUID(puuid);
-                                if (p != null) {
-                                    PaperUtil.kickPlayerSafe(
-                                            p,
-                                            plugin.getMessages().getMessage("kick.database-error"));
-                                }
-                            });
+            if (plugin.getPlayerForUUID(puuid) != null) {
+                // Already in the game: a reconfiguration (1.21.9+), keep the current location.
+                return null;
+            }
+            refusedJoins.put(puuid, "kick.database-error");
             return null;
         }
 
@@ -309,22 +355,7 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
 
         var world = chooseServer(puuid, ip, readOnlyUserCache.getIfPresent(puuid));
         if (world.value() == null) {
-            Bukkit.getScheduler()
-                    .runTask(
-                            plugin.getBootstrap(),
-                            () -> {
-                                var p = plugin.getPlayerForUUID(puuid);
-                                if (p != null) {
-                                    PaperUtil.kickPlayerSafe(
-                                            p,
-                                            plugin.getMessages()
-                                                    .getMessage(
-                                                            "kick.no-"
-                                                                    + (world.key()
-                                                                            ? "lobby"
-                                                                            : "limbo")));
-                                }
-                            });
+            refusedJoins.put(puuid, "kick.no-" + (world.key() ? "lobby" : "limbo"));
             return null;
         }
 
@@ -358,6 +389,11 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
     public void asyncPacketReceive(PacketReceiveEvent event) {
         var user = event.getUser();
         var type = event.getPacketType();
+
+        // Waited in the queue past the client's timeout: no database or Mojang work for nobody.
+        if (!ChannelHelper.isOpen(event.getChannel())) {
+            return;
+        }
 
         if (plugin.getLogger().isDebugEnabled()) {
             plugin.getLogger()
@@ -415,7 +451,9 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
                         username, clientKey.orElse(null), event.getChannel(), UUID.randomUUID());
                 return;
             }
-            var preLoginResult = onPreLogin(username, user.getAddress().getAddress());
+            // The real client address: with Paper's proxy protocol the socket is the proxy.
+            var clientAddress = ProtocolUtil.clientAddress(event.getChannel(), user.getAddress());
+            var preLoginResult = onPreLogin(username, clientAddress.getAddress());
             switch (preLoginResult.state()) {
                 case DENIED -> {
                     assert preLoginResult.message() != null;
@@ -515,7 +553,7 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
 
             var serverId = EncryptionUtil.getServerIdHashString("", loginKey, keyPair.getPublic());
             var username = data.username();
-            var address = user.getAddress();
+            var address = ProtocolUtil.clientAddress(event.getChannel(), user.getAddress());
 
             try {
                 if (hasJoined(username, serverId, address.getAddress())) {
@@ -555,9 +593,21 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
      */
     public void onPacketReceive(PacketReceiveEvent event) {
         event.setCancelled(true);
+        var user = event.getUser();
+
+        // Decided here on the event loop, so one connection cannot fill the login queue.
+        if (!firstOfItsKind(event)) {
+            // A repeated hello must never reach vanilla, which would skip the premium checks.
+            user.closeConnection();
+            return;
+        }
+        if (event.getPacketType() == PacketType.Login.Client.ENCRYPTION_RESPONSE
+                && !awaitsKeyResponse((InetSocketAddress) user.getAddress())) {
+            kick("kick.handshake-failed", "Illegal encryption state", user);
+            return;
+        }
 
         var copy = event.clone();
-        var user = event.getUser();
 
         try {
             AuthenticLibreLogin.getLoginExecutor()
@@ -579,6 +629,27 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
             copy.cleanUp();
             kickPlayer(plugin.getMessages().getMessage("kick.server-busy"), user);
         }
+    }
+
+    private static boolean firstOfItsKind(PacketReceiveEvent event) {
+        if (!(event.getChannel() instanceof Channel channel)) return true;
+        var type = event.getPacketType();
+        AttributeKey<Boolean> key;
+        if (type == PacketType.Login.Client.LOGIN_START) {
+            key = LOGIN_START_QUEUED;
+        } else if (type == PacketType.Login.Client.ENCRYPTION_RESPONSE) {
+            key = KEY_RESPONSE_QUEUED;
+        } else {
+            key = OPTIONS_APPLIED_QUEUED;
+        }
+        return channel.attr(key).setIfAbsent(Boolean.TRUE) == null;
+    }
+
+    private boolean awaitsKeyResponse(InetSocketAddress address) {
+        // Both are stored before the request packet is sent, so a real answer always finds them.
+        return keyExchangeLogin != null
+                ? keyExchangeLogin.hasKeyRequest(address)
+                : encryptionDataCache.getIfPresent(address) != null;
     }
 
     void receiveFakeStartPacket(
@@ -633,18 +704,20 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
                             encodedUsername, serverHash, encodedIP);
         }
 
-        HttpURLConnection conn = null;
+        var request =
+                HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(5))
+                        .GET()
+                        .build();
         try {
-            conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
-            conn.setConnectTimeout(5000);
-            conn.setReadTimeout(5000);
-            conn.connect();
-            int responseCode = conn.getResponseCode();
-            return responseCode == HttpURLConnection.HTTP_OK;
-        } finally {
-            if (conn != null) {
-                conn.disconnect();
-            }
+            return SESSION_HTTP.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()
+                    == HttpURLConnection.HTTP_OK;
+        } catch (HttpTimeoutException e) {
+            // Callers log a timeout specially.
+            throw new SocketTimeoutException(e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
         }
     }
 

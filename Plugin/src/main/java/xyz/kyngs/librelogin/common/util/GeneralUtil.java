@@ -139,6 +139,11 @@ public final class GeneralUtil {
      * @param replacements a mapping of placeholder keys to replacement values
      * @return the formatted component, or {@code null} if the input component is null
      */
+    // Placeholder keys are a small fixed set; matchLiteral would compile a pattern per call (the
+    // countdown formats every pending player each second).
+    private static final java.util.concurrent.ConcurrentHashMap<String, Pattern> LITERALS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     @Nullable
     public static TextComponent formatComponent(
             @Nullable TextComponent component, Map<String, String> replacements) {
@@ -148,7 +153,12 @@ public final class GeneralUtil {
             component =
                     (TextComponent)
                             component.replaceText(builder ->
-                                    builder.matchLiteral(entry.getKey())
+                                    builder.match(
+                                                    LITERALS.computeIfAbsent(
+                                                            entry.getKey(),
+                                                            k ->
+                                                                    Pattern.compile(
+                                                                            k, Pattern.LITERAL)))
                                             .replacement(entry.getValue()));
         }
         return (TextComponent) replaceInClickEvents(component, replacements);

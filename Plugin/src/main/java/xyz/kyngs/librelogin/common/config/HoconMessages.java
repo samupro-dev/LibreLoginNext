@@ -162,6 +162,7 @@ public class HoconMessages implements Messages {
     @Override
     public boolean isEmpty(String key) {
         var raw = getRawMessage(key);
-        return raw != null && raw.equals(" ");
+        // As documented in Messages: blank (" " is the "disabled" marker) or undefined.
+        return raw == null || raw.isBlank();
     }
 }

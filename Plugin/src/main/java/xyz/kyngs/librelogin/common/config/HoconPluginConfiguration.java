@@ -32,10 +32,14 @@ public class HoconPluginConfiguration {
 
     private final Logger logger;
     private final Collection<BiHolder<Class<?>, String>> defaultKeys;
-    // Replaced as a pair on reload; values are computed once per key instead of walking the
+
+    // Helper and value cache are published together, so a get() racing a reload can never put an
+    // old value into the new cache. Values are computed once per key instead of walking the
     // Configurate tree on every get().
-    private volatile ConfigurateHelper helper;
-    private volatile Map<ConfigurationKey<?>, Optional<Object>> cache = new ConcurrentHashMap<>();
+    private record Snapshot(
+            ConfigurateHelper helper, Map<ConfigurationKey<?>, Optional<Object>> cache) {}
+
+    private volatile Snapshot snapshot;
 
     /**
      * Constructs a new HOCON plugin configuration manager.
@@ -56,7 +60,8 @@ public class HoconPluginConfiguration {
      * @return the configuration helper
      */
     public ConfigurateHelper getHelper() {
-        return helper;
+        var current = snapshot;
+        return current == null ? null : current.helper();
     }
 
     /**
@@ -123,8 +128,7 @@ public class HoconPluginConfiguration {
             }
         }
 
-        cache = new ConcurrentHashMap<>();
-        helper = helperAdept;
+        snapshot = new Snapshot(helperAdept, new ConcurrentHashMap<>());
 
         return adept.isNewlyCreated();
     }
@@ -157,16 +161,13 @@ public class HoconPluginConfiguration {
      */
     @SuppressWarnings("unchecked")
     public <T> T get(ConfigurationKey<T> key) {
-        var current = helper;
+        var current = snapshot;
         if (current == null) {
             return key.defaultValue(); // before the first load (e.g. early debug logging)
         }
-        var values = cache;
-        var cached = values.get(key);
-        if (cached == null) {
-            cached = Optional.ofNullable(current.get(key));
-            values.put(key, cached);
-        }
-        return (T) cached.orElse(null);
+        return (T)
+                current.cache()
+                        .computeIfAbsent(key, k -> Optional.ofNullable(current.helper().get(k)))
+                        .orElse(null);
     }
 }

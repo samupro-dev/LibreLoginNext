@@ -34,7 +34,6 @@ public class LuckPermsIntegration<P, S> {
         contextMgr.registerCalculator(awaiting2faContext);
     }
 
-    /** Unregisters all registered context calculators from the LuckPerms context manager. */
     /**
      * Tells LuckPerms that the player's LibreLogin contexts (authorized, awaiting 2FA) changed, so
      * permission checks and the client command list are recalculated.
@@ -45,6 +44,7 @@ public class LuckPermsIntegration<P, S> {
         LuckPermsProvider.get().getContextManager().signalContextUpdate(player);
     }
 
+    /** Unregisters all registered context calculators from the LuckPerms context manager. */
     public void disable() {
         var contextMgr = LuckPermsProvider.get().getContextManager();
         contextMgr.unregisterCalculator(authorizedContext);

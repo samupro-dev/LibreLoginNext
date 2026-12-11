@@ -238,6 +238,19 @@ public class DiscordManager<P, S> {
     }
 
     /**
+     * Drops the pending /link code of an account: it must not outlive the registration it was
+     * created for (the next registrant of the name gets the same offline UUID).
+     *
+     * @param uuid the account
+     */
+    // shortcut: clears only this proxy's code; on other proxies a code expires after 10 min. Send
+    // it over Redis if codes ever become shared between proxies.
+    public void forgetLinkCode(UUID uuid) {
+        var code = linkCodesByAccount.asMap().remove(uuid);
+        if (code != null) linkCodes.asMap().remove(code, uuid);
+    }
+
+    /**
      * Unlinks an account and fires the event. The caller has already checked permissions.
      *
      * @param user the account
@@ -500,9 +513,12 @@ public class DiscordManager<P, S> {
                                     .get(ConfigurationKeys.DISCORD_APPROVAL_TIMEOUT_SECONDS);
                     plugin.delay(
                             () -> {
-                                if (approvals.asMap().remove(nonce) == null) return;
+                                var expired = approvals.asMap().remove(nonce);
+                                if (expired == null) return;
                                 var current = plugin.getPlayerForUUID(uuid);
+                                // Only the session that asked for approval is kicked.
                                 if (current != null
+                                        && current == expired.player()
                                         && !plugin.getAuthorizationProvider()
                                                 .isAuthorized(current)) {
                                     plugin.getPlatformHandle()

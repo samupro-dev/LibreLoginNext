@@ -44,4 +44,9 @@ public class EventType<P, S, E extends Event<P, S>> {
     public int hashCode() {
         return Objects.hash(clazz);
     }
+
+    @Override
+    public String toString() {
+        return "EventType[" + clazz.getSimpleName() + "]";
+    }
 }

@@ -53,6 +53,17 @@ class ConfigurationValidatorTest {
     }
 
     @Test
+    void rejectsUnknownIpStorageModeAndBadRegex() {
+        assertEquals(List.of(), validate(Map.of("privacy.ip-storage-mode", " hashed ")));
+        assertTrue(
+                validate(Map.of("privacy.ip-storage-mode", "ENCRYPTED")).get(0).contains("PLAIN"));
+        assertTrue(
+                validate(Map.of("password-regex", "([a-z]+"))
+                        .get(0)
+                        .contains("invalid regular expression"));
+    }
+
+    @Test
     void rejectsVerifyOnlyAndUnknownDefaultProviders() {
         assertTrue(
                 validate(Map.of("default-crypto-provider", "SHA-256")).get(0).contains("verify"));

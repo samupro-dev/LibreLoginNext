@@ -106,7 +106,13 @@ public class AuthenticServerHandler<P, S> implements ServerHandler<P, S> {
             plugin.getLogger().info("Pinging registered backend servers...");
         }
 
-        reload();
+        try {
+            reload();
+        } catch (RuntimeException e) {
+            // The caller never gets this object, so nobody else would stop the task and pool.
+            shutdown();
+            throw e;
+        }
 
         if (plugin.getLogger().isDebugEnabled()) {
             plugin.getLogger().debug("Registered server destinations:");

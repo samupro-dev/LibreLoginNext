@@ -55,6 +55,11 @@ public class LibreLoginMySQLDatabaseProvider extends LibreLoginSQLDatabaseProvid
     }
 
     @Override
+    protected String dropIndex(String indexName) {
+        return "DROP INDEX " + indexName + " ON librepremium_data";
+    }
+
+    @Override
     protected String addIndex(String indexName, String column) {
         return "CREATE INDEX %s ON librepremium_data(%s)".formatted(indexName, column);
     }

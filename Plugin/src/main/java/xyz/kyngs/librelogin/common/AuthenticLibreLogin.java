@@ -114,7 +114,6 @@ import xyz.kyngs.librelogin.common.integration.luckperms.LuckPermsIntegration;
 import xyz.kyngs.librelogin.common.listener.LoginTryListener;
 import xyz.kyngs.librelogin.common.log.Log4JFilter;
 import xyz.kyngs.librelogin.common.log.LogFilter;
-import xyz.kyngs.librelogin.common.log.SimpleLogFilter;
 import xyz.kyngs.librelogin.common.mail.AuthenticEMailHandler;
 import xyz.kyngs.librelogin.common.migrate.AuthMeSQLMigrateReadProvider;
 import xyz.kyngs.librelogin.common.migrate.FastLoginSQLMigrateReadProvider;
@@ -255,8 +254,9 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
     private static final int MAX_REGEX_INPUT_LENGTH = 128;
 
     private volatile Set<String> forbiddenPasswords = Set.of();
+    // Only the small local list is kept apart; the remote one (~600k entries) lives only in the
+    // combined set, which is rebuilt from the file when either list changes.
     private volatile Set<String> localForbiddenPasswords = Set.of();
-    private volatile Set<String> remoteForbiddenPasswords = Set.of();
     private volatile Set<String> remoteBlockedDomains = Set.of();
     private volatile Set<String> blockedEmailDomains = Set.of();
     private volatile Pattern passwordPattern;
@@ -473,16 +473,11 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
             var filter = new Log4JFilter();
             filter.inject();
             logFilter = filter;
-        } catch (Throwable ignored) {
-            logger.info("LogFilter is not supported on this platform");
-            var simpleLogger = getSimpleLogger();
-
-            if (simpleLogger != null) {
-                logger.info("Using SimpleLogFilter");
-                var filter = new SimpleLogFilter(simpleLogger);
-                filter.inject();
-                logFilter = filter;
-            }
+        } catch (Throwable t) {
+            // Paper and Velocity ship log4j-core, so this means something is really wrong.
+            logger.warn(
+                    "Could not install the log filter; credential commands may appear in logs: "
+                            + t);
         }
 
         var folder = getDataFolder();
@@ -527,8 +522,8 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
 
         registerCryptoProvider(new Argon2IDCryptoProvider(logger));
         registerCryptoProvider(new BCrypt2ACryptoProvider());
-        registerCryptoProvider(new SCryptCryptoProvider());
-        registerCryptoProvider(new PBKDF2CryptoProvider());
+        registerCryptoProvider(new SCryptCryptoProvider(logger));
+        registerCryptoProvider(new PBKDF2CryptoProvider(logger));
         // Verify-only: imported AuthMe / LibreLogin / NavAuth hashes, re-hashed on the next
         // successful login.
         registerCryptoProvider(new LegacyMessageDigestCryptoProvider("SHA-256", "SHA-256", false));
@@ -1020,16 +1015,15 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
             }
         }
 
-        localForbiddenPasswords = readForbiddenPasswordsFromFile(file);
+        localForbiddenPasswords = readForbiddenPasswordsFromFile(file, new HashSet<>());
         var remote = new File(getDataFolder(), FORBIDDEN_PASSWORDS_REMOTE_FILE);
         try {
-            remoteForbiddenPasswords = readForbiddenPasswordsFromFile(remote);
+            publishForbiddenPasswords(remote);
         } catch (IOException e) {
             logger.warn(
                     "Ignoring unreadable {}: {}", FORBIDDEN_PASSWORDS_REMOTE_FILE, e.getMessage());
-            remoteForbiddenPasswords = Set.of();
+            forbiddenPasswords = localForbiddenPasswords;
         }
-        publishForbiddenPasswords();
 
         if (configuration.get(FORBIDDEN_PASSWORDS_DOWNLOAD)) {
             downloadRemoteListAsync(
@@ -1037,8 +1031,7 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                     FORBIDDEN_PASSWORDS_REMOTE_FILE,
                     "forbidden passwords",
                     downloaded -> {
-                        remoteForbiddenPasswords = readForbiddenPasswordsFromFile(downloaded);
-                        publishForbiddenPasswords();
+                        publishForbiddenPasswords(downloaded);
                         return forbiddenPasswords.size();
                     },
                     nextListGeneration(FORBIDDEN_PASSWORDS_REMOTE_FILE),
@@ -1061,15 +1054,16 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         return current != null && current.get() == generation;
     }
 
-    private synchronized void publishForbiddenPasswords() {
-        var combined = new HashSet<String>(localForbiddenPasswords);
-        combined.addAll(remoteForbiddenPasswords);
-        forbiddenPasswords = Set.copyOf(combined);
+    /** Publishes the local list plus the entries of the given remote list file. */
+    private synchronized void publishForbiddenPasswords(File remote) throws IOException {
+        var combined =
+                readForbiddenPasswordsFromFile(remote, new HashSet<>(localForbiddenPasswords));
+        forbiddenPasswords = java.util.Collections.unmodifiableSet(combined);
     }
 
-    private static Set<String> readForbiddenPasswordsFromFile(File file) throws IOException {
-        if (!file.exists()) return Set.of();
-        var set = new HashSet<String>();
+    private static Set<String> readForbiddenPasswordsFromFile(File file, Set<String> set)
+            throws IOException {
+        if (!file.exists()) return set;
         try (var reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
             String line;
             while ((line = reader.readLine()) != null) {
@@ -1564,18 +1558,41 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         if (pending.isEmpty()) return;
         var writer =
                 new Thread(
-                        () ->
-                                pending.forEach((uuid, server) -> {
-                                    try {
-                                        saveLastServer(uuid, server);
-                                    } catch (RuntimeException e) {
-                                        logger.error(
-                                                "Failed to save last server for player "
-                                                        + uuid
-                                                        + " on shutdown",
-                                                e);
-                                    }
-                                }),
+                        () -> {
+                            if (databaseProvider
+                                    instanceof
+                                    xyz.kyngs.librelogin.common.database.provider
+                                                    .LibreLoginSQLDatabaseProvider
+                                            sql) {
+                                // One batch instead of a read and a write per player.
+                                pending.keySet()
+                                        .removeIf(uuid ->
+                                                configuration
+                                                        .get(LIMBO)
+                                                        .contains(pending.get(uuid)));
+                                try {
+                                    sql.saveLastServers(pending);
+                                } catch (RuntimeException e) {
+                                    logger.error(
+                                            "Failed to save the last servers of "
+                                                    + pending.size()
+                                                    + " players on shutdown",
+                                            e);
+                                }
+                                return;
+                            }
+                            pending.forEach((uuid, server) -> {
+                                try {
+                                    saveLastServer(uuid, server);
+                                } catch (RuntimeException e) {
+                                    logger.error(
+                                            "Failed to save last server for player "
+                                                    + uuid
+                                                    + " on shutdown",
+                                            e);
+                                }
+                            });
+                        },
                         "LibreLogin-Shutdown-Save");
         writer.start();
         try {
@@ -1612,16 +1629,11 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
     }
 
     /**
-     * Returns the active Lettuce Redis service if enabled.
-     *
-     * @return the {@link RedisService} instance, or {@code null} if disabled
-     */
-    @Nullable
-    /**
      * Gets the Discord integration.
      *
      * @return the Discord manager, or null when discord.enabled is off
      */
+    @Nullable
     public xyz.kyngs.librelogin.common.discord.DiscordManager<P, S> getDiscordManager() {
         return discordManager;
     }
@@ -1641,6 +1653,12 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         }
     }
 
+    /**
+     * Returns the active Lettuce Redis service if enabled.
+     *
+     * @return the {@link RedisService} instance, or {@code null} if disabled
+     */
+    @Nullable
     public RedisService getRedisService() {
         return redisService;
     }
@@ -1730,14 +1748,6 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                             + " stack trace:",
                     new IllegalStateException("Main-thread blocking I/O violation"));
         }
-    }
-
-    public boolean fromFloodgate(String username) {
-        return floodgateApi != null && floodgateApi.getPlayer(username) != null;
-    }
-
-    protected java.util.logging.Logger getSimpleLogger() {
-        return null;
     }
 
     private static void shutdownPool(ExecutorService pool) {

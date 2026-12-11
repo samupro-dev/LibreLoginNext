@@ -139,11 +139,15 @@ public abstract class AuthenticDatabaseConnector<E extends Exception, I>
         }
     }
 
-    private static boolean isStatementError(Throwable t) {
+    static boolean isStatementError(Throwable t) {
         if (t instanceof SQLException sql) {
             var state = sql.getSQLState();
             // SQLSTATE class 23 = integrity constraint violation, 42 = syntax/access rule.
-            return state != null && (state.startsWith("23") || state.startsWith("42"));
+            if (state != null) return state.startsWith("23") || state.startsWith("42");
+            // sqlite-jdbc sets no SQLState; its primary result code is the vendor code:
+            // 1 = SQLITE_ERROR (syntax/missing table), 19 = CONSTRAINT, 20 = MISMATCH.
+            int code = sql.getErrorCode();
+            return code == 1 || code == 19 || code == 20;
         }
         return false;
     }

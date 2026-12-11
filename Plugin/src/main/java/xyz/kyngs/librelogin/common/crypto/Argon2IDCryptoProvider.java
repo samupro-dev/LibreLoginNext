@@ -38,11 +38,6 @@ public class Argon2IDCryptoProvider implements CryptoProvider {
     private final Argon2Function defaultFunction;
 
     /**
-     * Constructs a new {@code Argon2IDCryptoProvider} with the provided logger.
-     *
-     * @param logger the logger used for performance diagnostics
-     */
-    /**
      * Each Argon2 computation allocates its full memory cost (16 MiB by default). Bounding the
      * concurrent computations to the CPU count bounds that memory during a login burst; extra
      * callers wait, which adds no latency because the CPUs are busy anyway.
@@ -50,6 +45,11 @@ public class Argon2IDCryptoProvider implements CryptoProvider {
     private static final Semaphore CONCURRENT_HASHES =
             new Semaphore(Math.max(2, Runtime.getRuntime().availableProcessors()));
 
+    /**
+     * Constructs a new {@code Argon2IDCryptoProvider} with the provided logger.
+     *
+     * @param logger the logger used for performance diagnostics
+     */
     public Argon2IDCryptoProvider(Logger logger) {
         this.logger = logger;
         this.defaultFunction =
