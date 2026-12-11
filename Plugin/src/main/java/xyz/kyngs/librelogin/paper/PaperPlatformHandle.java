@@ -7,7 +7,6 @@
 package xyz.kyngs.librelogin.paper;
 
 import com.google.common.base.MoreObjects;
-import java.io.File;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.UUID;
@@ -90,15 +89,9 @@ public class PaperPlatformHandle implements PlatformHandle<Player, World> {
             return world;
         }
 
-        var file = new File(name);
-        var exists = file.exists();
-
-        if (exists) {
-            plugin.getLogger().info("Loading world '" + name + "'...");
-        } else {
-            plugin.getLogger()
-                    .info("World '" + name + "' not found on disk, creating new world...");
-        }
+        // No on-disk check: the folder layout differs by version (26.x keeps worlds under
+        // world/dimensions), and createWorld loads an existing world or creates a new one.
+        plugin.getLogger().info("Loading world '" + name + "' (created if missing)...");
 
         var creator = new WorldCreator(name);
 

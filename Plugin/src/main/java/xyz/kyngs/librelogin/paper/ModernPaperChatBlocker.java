@@ -13,7 +13,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import xyz.kyngs.librelogin.api.authorization.AuthorizationProvider;
 
-/** Modern Paper chat blocker utilizing {@link AsyncChatEvent} on Paper 1.16.5 through 26.3. */
+/** Modern Paper chat blocker utilizing {@link AsyncChatEvent} on Paper 1.16.5 through 26.4. */
 public class ModernPaperChatBlocker implements Listener {
 
     private final AuthorizationProvider<Player> authorizationProvider;

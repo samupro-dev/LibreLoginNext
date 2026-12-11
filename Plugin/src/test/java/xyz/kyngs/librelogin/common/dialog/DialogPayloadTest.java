@@ -59,7 +59,7 @@ class DialogPayloadTest {
                         null));
         assertTrue(
                 PacketEventsAuthDialogs.supports(
-                        com.github.retrooper.packetevents.protocol.player.ClientVersion.V_26_3,
+                        com.github.retrooper.packetevents.protocol.player.ClientVersion.V_26_4,
                         ServerVersion.V_1_21_11));
         assertFalse(
                 PacketEventsAuthDialogs.supports(

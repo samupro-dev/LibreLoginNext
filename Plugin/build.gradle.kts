@@ -188,7 +188,7 @@ dependencies {
 
     // Platform and integration APIs, provided at runtime by the server or other plugins
     compileOnly("com.google.guava:guava:32.1.3-jre")
-    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
     compileOnly("com.github.retrooper:packetevents-spigot:2.15.0")
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
     compileOnly("net.luckperms:api:5.5")

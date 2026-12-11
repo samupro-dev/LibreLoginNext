@@ -18,6 +18,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -178,9 +179,11 @@ public final class PaperUtil {
         } catch (Throwable ignored) {
         }
 
-        // Tier 5: Bukkit.spigot().getConfig() fallback
+        // Tier 5: Bukkit.spigot().getConfig() fallback; reflective since the 26.4 API dropped it
         try {
-            var spigotConfig = Bukkit.spigot().getConfig();
+            var spigot = Bukkit.spigot();
+            var spigotConfig =
+                    (ConfigurationSection) spigot.getClass().getMethod("getConfig").invoke(spigot);
             if (spigotConfig.getBoolean("settings.bungeecord", false)) {
                 return true;
             }

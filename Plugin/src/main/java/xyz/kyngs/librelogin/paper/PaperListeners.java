@@ -104,6 +104,8 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
     private final Cache<InetSocketAddress, EncryptionData> encryptionDataCache =
             Caffeine.newBuilder().expireAfterWrite(2, TimeUnit.MINUTES).maximumSize(10_000).build();
     private final FloodgateHelper floodgateHelper;
+    // 26.4+ premium login (X25519 key exchange); null on older servers
+    private final @Nullable KeyExchangeLogin keyExchangeLogin;
     private final Cache<UUID, String> ipCache;
     private final Cache<UUID, User> readOnlyUserCache;
     private final Cache<UUID, Location> spawnLocationCache;
@@ -121,6 +123,11 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         super(plugin);
 
         floodgateHelper = this.plugin.floodgateEnabled() ? new FloodgateHelper() : null;
+        // 26.4 replaced the RSA login key exchange with X25519.
+        keyExchangeLogin =
+                getServerVersion().isNewerThanOrEquals(ServerVersion.V_26_4)
+                        ? new KeyExchangeLogin(this, plugin)
+                        : null;
         ipCache =
                 Caffeine.newBuilder()
                         // Covers the 1.20.2+ configuration phase (resource packs); entries are
@@ -366,6 +373,9 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
             var sessionKey = (InetSocketAddress) user.getAddress();
 
             encryptionDataCache.invalidate(sessionKey);
+            if (keyExchangeLogin != null) {
+                keyExchangeLogin.forget(sessionKey);
+            }
 
             if (plugin.floodgateEnabled()) {
                 var success = floodgateHelper.processFloodgateTasks(event, packet);
@@ -414,6 +424,14 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
                 case FORCE_ONLINE -> {
                     byte[] token;
                     try {
+                        if (keyExchangeLogin != null) {
+                            keyExchangeLogin.sendRequest(
+                                    username,
+                                    preLoginResult.user().getUuid(),
+                                    user,
+                                    event.getChannel());
+                            return;
+                        }
                         token = EncryptionUtil.generateVerifyToken(random);
 
                         var newPacket =
@@ -448,6 +466,12 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
                             event.getChannel(),
                             UUID.randomUUID());
                 }
+            }
+        } else if (keyExchangeLogin != null) {
+            if (type == PacketType.Login.Client.ENCRYPTION_RESPONSE) {
+                keyExchangeLogin.handleResponse(event);
+            } else {
+                keyExchangeLogin.handleOptionsApplied(event);
             }
         } else {
             var packet = new WrapperLoginClientEncryptionResponse(event);
@@ -511,6 +535,20 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
     }
 
     /**
+     * Whether a login packet belongs to LibreLogin's own handshake: the login start, the key
+     * response, and on 26.4+ the OptionsApplied that answers our ApplyOptions.
+     *
+     * @param event the packet receive event
+     * @return {@code true} if {@link #onPacketReceive} must handle it
+     */
+    public boolean handlesLoginPacket(PacketReceiveEvent event) {
+        var type = event.getPacketType();
+        return type == PacketType.Login.Client.LOGIN_START
+                || type == PacketType.Login.Client.ENCRYPTION_RESPONSE
+                || (keyExchangeLogin != null && keyExchangeLogin.intercepts(event));
+    }
+
+    /**
      * Intercepts and delegates incoming packet receive events to the asynchronous worker pool.
      *
      * @param event the packet receive event
@@ -543,7 +581,7 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         }
     }
 
-    private void receiveFakeStartPacket(
+    void receiveFakeStartPacket(
             String username, ClientPublicKey clientKey, Object channel, UUID uuid) {
         WrapperLoginClientLoginStart startPacket;
         if (getServerVersion().isNewerThanOrEquals(ServerVersion.V_1_20)) {
@@ -661,7 +699,7 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
     /**
      * Refuses a login with a configurable message; the technical reason only goes to the debug log.
      */
-    private void kick(
+    void kick(
             String messageKey,
             String detail,
             com.github.retrooper.packetevents.protocol.player.User player) {
@@ -761,7 +799,7 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
     }
 
     @Nullable
-    private static Method findBySignature(Class<?> type, Class<?>... parameters) {
+    static Method findBySignature(Class<?> type, Class<?>... parameters) {
         for (Class<?> current = type;
                 current != null && current != Object.class;
                 current = current.getSuperclass()) {

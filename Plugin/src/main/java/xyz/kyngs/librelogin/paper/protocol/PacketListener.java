@@ -9,12 +9,11 @@ package xyz.kyngs.librelogin.paper.protocol;
 import com.github.retrooper.packetevents.event.PacketListenerAbstract;
 import com.github.retrooper.packetevents.event.PacketListenerPriority;
 import com.github.retrooper.packetevents.event.PacketReceiveEvent;
-import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import xyz.kyngs.librelogin.paper.PaperListeners;
 
 /**
- * PacketEvents listener that intercepts login sequence packets (LOGIN_START and
- * ENCRYPTION_RESPONSE).
+ * PacketEvents listener that intercepts LibreLogin's login handshake packets (see {@link
+ * PaperListeners#handlesLoginPacket}).
  */
 public class PacketListener extends PacketListenerAbstract {
 
@@ -35,8 +34,7 @@ public class PacketListener extends PacketListenerAbstract {
         if (event.isCancelled()) {
             return;
         }
-        if (event.getPacketType() != PacketType.Login.Client.LOGIN_START
-                && event.getPacketType() != PacketType.Login.Client.ENCRYPTION_RESPONSE) {
+        if (!delegate.handlesLoginPacket(event)) {
             return;
         }
 
