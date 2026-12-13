@@ -20,7 +20,7 @@
   <a href="https://discord.gg/rD8TZzSYZB">Discord</a>
 </p>
 
-LibreLogin Next is an authentication plugin for **Velocity** 3.x/4.x proxies and standalone **Paper** 1.13.2 – 26.3 servers. Offline-mode players register and log in with a password. Players who own a paid Mojang account can turn on premium autologin and join without one. It is a fork of [LibreLoginProd](https://github.com/Navio1430/LibreLoginProd), itself based on [LibreLogin](https://github.com/kyngs/LibreLogin).
+LibreLogin Next is an authentication plugin for **Velocity** 3.x/4.x proxies and standalone **Paper** 1.13.2 – 26.4 servers. Offline-mode players register and log in with a password. Players who own a paid Mojang account can turn on premium autologin and join without one. It is a fork of [LibreLoginProd](https://github.com/Navio1430/LibreLoginProd), itself based on [LibreLogin](https://github.com/kyngs/LibreLogin).
 
 ## ✨ Features
 
@@ -118,8 +118,8 @@ With `redis.enabled`, proxies share cache invalidations and player presence over
 | Platform | Versions | Notes |
 |---|---|---|
 | Velocity | 3.x, 4.x | Install on the proxy only. [PacketEvents](https://modrinth.com/plugin/packetevents) is optional and enables 2FA maps and login dialogs. |
-| Paper | 1.13.2 – 26.3 | Requires PacketEvents. |
-| Clients | 1.7 – 26.3 | 2FA maps need 1.14+ clients, login dialogs 1.21.6+. |
+| Paper | 1.13.2 – 26.4 | Requires PacketEvents. |
+| Clients | 1.7 – 26.4 | 2FA maps need 1.14+ clients, login dialogs 1.21.6+. |
 | Bedrock | Floodgate 2.2.5+ | Floodgate players are authorized automatically. |
 | Java | 17 or newer | Bytecode targets Java 17. |
 
@@ -277,11 +277,11 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.github.samupro-dev.LibreLoginNext:API:0.26.5")
+    compileOnly("com.github.samupro-dev.LibreLoginNext:API:0.26.6")
 }
 ```
 
-Both platform bootstraps implement `LibreLoginProvider`, which returns the `LibreLoginPlugin` instance with the event provider, the database provider and the crypto providers. Adventure types in the API are relocated to `xyz.kyngs.librelogin.lib.adventure`.
+`LibreLoginApi.get()` returns the running `LibreLoginPlugin` instance on both platforms (`LibreLoginApi.find()` returns an `Optional`). On Paper the instance is also registered in Bukkit's `ServicesManager` as `LibreLoginPlugin`. It gives access to the event provider, the database provider, the crypto providers and the account manager. Adventure types in the API are relocated to `xyz.kyngs.librelogin.lib.adventure`.
 
 ```java
 public void hook(LibreLoginPlugin<?, ?> plugin) {
@@ -296,7 +296,7 @@ public void hook(LibreLoginPlugin<?, ?> plugin) {
 }
 ```
 
-Events: `authenticated`, `wrongPassword`, `passwordChange`, `premiumLoginSwitch`, `limboServerChoose`, `lobbyServerChoose`, `discordLink`.
+Events: `authenticated`, `wrongPassword`, `passwordChange`, `register`, `unregister`, `premiumLoginSwitch`, `limboServerChoose`, `lobbyServerChoose`, `discordLink`.
 
 ## 🔨 Building from source
 
