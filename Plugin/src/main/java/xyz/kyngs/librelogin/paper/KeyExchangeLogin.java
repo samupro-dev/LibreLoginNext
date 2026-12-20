@@ -6,8 +6,6 @@
 
 package xyz.kyngs.librelogin.paper;
 
-import static xyz.kyngs.librelogin.paper.protocol.ProtocolUtil.getServerVersion;
-
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.retrooper.packetevents.PacketEvents;
@@ -18,6 +16,8 @@ import com.github.retrooper.packetevents.util.reflection.Reflection;
 import com.github.retrooper.packetevents.wrapper.login.client.WrapperLoginClientEncryptionResponse;
 import com.github.retrooper.packetevents.wrapper.login.server.WrapperLoginServerApplyOptions;
 import com.github.retrooper.packetevents.wrapper.login.server.WrapperLoginServerEncryptionRequest;
+import io.netty.channel.Channel;
+import io.netty.util.AttributeKey;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
@@ -26,6 +26,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import javax.crypto.SecretKey;
@@ -44,6 +45,13 @@ final class KeyExchangeLogin {
     /** The server id vanilla sends in the Key packet and mixes into every derived key. */
     private static final String SERVER_NAME = "server";
 
+    /**
+     * Set by Paper (or a protocol plugin that rewrote the handshake) when the key exchange must be
+     * signed with another protocol version than the server's.
+     */
+    private static final AttributeKey<Integer> KEY_EXCHANGE_PROTOCOL_VERSION =
+            AttributeKey.valueOf("paper:key_exchange_protocol_version");
+
     private static volatile Method setEncryptionKey;
 
     private record KeyRequest(String username, UUID uuid, KeyPair keyPair, long salt) {}
@@ -54,12 +62,36 @@ final class KeyExchangeLogin {
     private final PaperListeners listeners;
     private final PaperLibreLogin plugin;
     private final SecureRandom random = new SecureRandom();
+    private final int serverProtocolVersion;
     private final Cache<InetSocketAddress, KeyRequest> keyRequests = newCache();
     private final Cache<InetSocketAddress, PendingEncryption> pendingEncryption = newCache();
 
     KeyExchangeLogin(PaperListeners listeners, PaperLibreLogin plugin) {
         this.listeners = listeners;
         this.plugin = plugin;
+        // PacketEvents maps unknown newer releases (26.4.1 = 779) to the last one it knows, but the
+        // client signs with the exact number, so read it from the server itself.
+        this.serverProtocolVersion = serverProtocolVersion();
+    }
+
+    private static int serverProtocolVersion() {
+        try {
+            return (int)
+                    Class.forName("net.minecraft.SharedConstants")
+                            .getMethod("getProtocolVersion")
+                            .invoke(null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw new IllegalStateException("Cannot read the server's protocol version", e);
+        }
+    }
+
+    /** The protocol version vanilla signs the key exchange with on this connection. */
+    private int keyExchangeProtocol(Object channel) {
+        var override =
+                channel instanceof Channel netty
+                        ? netty.attr(KEY_EXCHANGE_PROTOCOL_VERSION).get()
+                        : null;
+        return Objects.requireNonNullElse(override, serverProtocolVersion);
     }
 
     private static <V> Cache<InetSocketAddress, V> newCache() {
@@ -122,8 +154,7 @@ final class KeyExchangeLogin {
                             SERVER_NAME,
                             SessionKeyExchange.parsePublicKey(packet.getClientKeyBytes()),
                             request.username(),
-                            // Vanilla uses its own protocol version, not the client's
-                            getServerVersion().getProtocolVersion(),
+                            keyExchangeProtocol(event.getChannel()),
                             request.salt(),
                             true);
         } catch (GeneralSecurityException | RuntimeException e) {

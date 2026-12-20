@@ -142,8 +142,8 @@ dependencies {
     implementation(project(":API"))
 
     // Velocity (annotation processor generates velocity-plugin.json)
-    annotationProcessor("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
-    compileOnly("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
+    annotationProcessor("com.velocitypowered:velocity-api:4.4.1")
+    compileOnly("com.velocitypowered:velocity-api:4.4.1")
 
     // Redis client, relocated in :Lettuce together with its own Netty and Reactor
     implementation(project(path = ":Lettuce", configuration = "relocated"))
@@ -164,8 +164,8 @@ dependencies {
     implementation("com.password4j:password4j:1.8.4")
     implementation("com.helger:ph-totp:2.1.2")
     implementation("commons-codec:commons-codec:1.23.0")
-    implementation("com.google.zxing:core:3.5.4")
-    implementation("com.google.zxing:javase:3.5.4") {
+    implementation("com.google.zxing:core:3.6.0")
+    implementation("com.google.zxing:javase:3.6.0") {
         exclude(group = "org.jcommander", module = "jcommander")
         exclude(group = "com.beust", module = "jcommander")
         exclude(group = "com.github.jai-imageio", module = "jai-imageio-core")
@@ -175,21 +175,20 @@ dependencies {
     implementation("org.eclipse.angus:angus-mail:2.0.5")
 
     // Discord bot; the audio libraries (encoding and encryption of voice) are not needed
-    implementation("net.dv8tion:JDA:6.7.0") {
+    implementation("net.dv8tion:JDA:6.8.0") {
         exclude(group = "club.minnced", module = "opus-java")
         exclude(group = "com.google.crypto.tink", module = "tink")
     }
     constraints {
-        // JDA 6.7.0 declares OkHttp 5.5.0 and Okio 3.18.1: 5.5.1 blocks compromised eMudhra
-        // intermediate certificates, 3.18.2 restores base64 padding broken in 3.18.1.
-        implementation("com.squareup.okhttp3:okhttp-jvm:5.5.1")
+        // OkHttp 5.5.1 (from JDA) declares Okio 3.18.1; 3.18.2 restores base64 padding broken in
+        // 3.18.1.
         implementation("com.squareup.okio:okio:3.18.2")
     }
 
     // Platform and integration APIs, provided at runtime by the server or other plugins
     compileOnly("com.google.guava:guava:32.1.3-jre")
-    compileOnly("io.papermc.paper:paper-api:26.4.build.+")
-    compileOnly("com.github.retrooper:packetevents-spigot:2.15.0")
+    compileOnly("io.papermc.paper:paper-api:26.4.1.build.+")
+    compileOnly("com.github.retrooper:packetevents-spigot:2.15.1")
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT")
     compileOnly("net.luckperms:api:5.5")
     compileOnly("org.apache.logging.log4j:log4j-core:2.26.1")
@@ -199,7 +198,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     // PacketEvents types used by the 2FA map projector tests
-    testImplementation("com.github.retrooper:packetevents-spigot:2.15.0")
+    testImplementation("com.github.retrooper:packetevents-spigot:2.15.1")
     // Platform-provided libraries; Gson 2.8.0 is the oldest version shipped by a supported server
     testRuntimeOnly("com.google.guava:guava:32.1.3-jre")
     testRuntimeOnly("com.google.code.gson:gson:2.8.0")
