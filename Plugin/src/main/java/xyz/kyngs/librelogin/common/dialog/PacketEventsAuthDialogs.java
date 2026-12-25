@@ -525,7 +525,8 @@ public class PacketEventsAuthDialogs<P, S> implements AuthDialogs<P>, PacketList
                             // Sends the approval request again (the password was kept).
                             case DISCORD_WAIT ->
                                     provider.getLoginCommand().onLogin(audience, password, null);
-                            case DISCORD_LINK -> provider.getDiscordCommand().onLink(audience);
+                            case DISCORD_LINK ->
+                                    provider.getDiscordCommand().onLink(audience, null);
                         };
             }
         } catch (InvalidCommandArgument e) {

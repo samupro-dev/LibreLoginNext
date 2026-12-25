@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.UUID;
 import xyz.kyngs.librelogin.api.Logger;
 import xyz.kyngs.librelogin.api.crypto.HashedPassword;
 import xyz.kyngs.librelogin.api.database.User;
@@ -42,6 +43,16 @@ public class AuthMeSQLMigrateReadProvider extends SQLMigrateReadProvider {
         try {
             return rs.getString(column);
         } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    /** The Mojang UUID of a premium player; null for the others and before AuthMe 6. */
+    private static UUID premiumUuid(ResultSet rs) {
+        try {
+            var value = getOptionalString(rs, "premiumUUID");
+            return value == null ? null : UUID.fromString(value.trim());
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }
@@ -80,8 +91,14 @@ public class AuthMeSQLMigrateReadProvider extends SQLMigrateReadProvider {
                     String nickname = null;
                     try {
                         nickname = getOptionalString(rs, "realname");
-                        if (nickname == null || nickname.isEmpty()) {
-                            nickname = getOptionalString(rs, "username");
+                        var username = getOptionalString(rs, "username");
+                        // "Player" is AuthMe's placeholder for an unknown case of the name.
+                        if (nickname == null
+                                || nickname.isEmpty()
+                                || (nickname.equals("Player")
+                                        && username != null
+                                        && !username.equalsIgnoreCase("Player"))) {
+                            nickname = username;
                         }
 
                         if (nickname == null || nickname.isEmpty()) {
@@ -95,6 +112,7 @@ public class AuthMeSQLMigrateReadProvider extends SQLMigrateReadProvider {
                         var ip = getOptionalString(rs, "ip");
                         var email = getOptionalString(rs, "email");
                         var totpSecret = getOptionalString(rs, "totp");
+                        var premiumUuid = premiumUuid(rs);
 
                         HashedPassword password = null;
 
@@ -117,9 +135,9 @@ public class AuthMeSQLMigrateReadProvider extends SQLMigrateReadProvider {
                                 password = locked(passwordRaw);
                                 locked.add(nickname);
                             }
-                        } else {
-                            // AuthMe accounts are never premium: without a password the name
-                            // would be claimable with the old owner's email attached.
+                        } else if (premiumUuid == null) {
+                            // Without a password the name would be claimable with the old
+                            // owner's email attached.
                             password = locked(null);
                             locked.add(nickname);
                         }
@@ -134,7 +152,7 @@ public class AuthMeSQLMigrateReadProvider extends SQLMigrateReadProvider {
                         users.add(
                                 new AuthenticUser(
                                         GeneralUtil.getCrackedUUIDFromName(nickname),
-                                        null,
+                                        premiumUuid,
                                         password,
                                         nickname,
                                         firstSeen,

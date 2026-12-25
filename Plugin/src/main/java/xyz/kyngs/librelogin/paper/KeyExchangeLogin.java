@@ -233,6 +233,7 @@ final class KeyExchangeLogin {
             return;
         }
 
+        PaperListeners.markSessionVerified(channel);
         listeners.receiveFakeStartPacket(pending.username(), null, channel, pending.uuid());
     }
 

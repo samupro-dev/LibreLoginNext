@@ -64,17 +64,7 @@ public class LoginCommand<P> extends AuthorizationCommand<P> {
                 throw new InvalidCommandArgument(getMessage("error.not-registered"));
             }
 
-            if (plugin.getLoginTryListener().isIpRateLimited(player)) {
-                var message = getMessage("kick.error-ip-rate-limited");
-                plugin.getPlatformHandle().kick(player, message);
-                throw new InvalidCommandArgument(message);
-            }
-
-            var locked = plugin.getLoginTryListener().remainingLockoutSeconds(user.getUuid());
-            if (locked > 0) {
-                throw new InvalidCommandArgument(
-                        getMessage("error.login-locked", "%seconds%", String.valueOf(locked)));
-            }
+            checkAttemptsAllowed(player, user);
 
             if (!getMessages().isEmpty("info.logging-in")) {
                 sender.sendMessage(getMessage("info.logging-in"));
@@ -168,11 +158,24 @@ public class LoginCommand<P> extends AuthorizationCommand<P> {
                 var upgraded = plugin.getDefaultCryptoProvider().createHash(password);
                 if (upgraded != null) {
                     user.setHashedPassword(upgraded);
+                    // The Discord approval compares the password with the saved one.
+                    if (discordApproval) getDatabaseProvider().updateUser(user);
                 }
             }
 
             if (discordApproval) {
                 boolean hasTotp = secret != null;
+                if (discord.isApprovalLimited(user.getUuid())) {
+                    // One message per attempt would let someone who knows the password tire the
+                    // owner out until they press Approve.
+                    String key;
+                    if (discord.hasPendingApproval(user.getUuid(), player)) {
+                        key = hasTotp ? "discord.approval-sent-totp" : "discord.approval-sent";
+                    } else {
+                        key = hasTotp ? "totp.not-provided" : "discord.approval-limited";
+                    }
+                    throw new InvalidCommandArgument(getMessage(key));
+                }
                 // No worker thread waits for Discord. A request that is not delivered in time is
                 // withdrawn, so it cannot be approved after the player was told it failed.
                 return discord.requestApproval(user, player)

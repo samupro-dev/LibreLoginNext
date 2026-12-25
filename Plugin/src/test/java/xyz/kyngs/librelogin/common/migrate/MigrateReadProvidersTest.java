@@ -288,6 +288,43 @@ class MigrateReadProvidersTest {
         }
     }
 
+    @Test
+    void importsAuthMePremiumAccountsAndPlaceholderNames(@TempDir Path dir) throws Exception {
+        var bcrypt =
+                Password.hash("hunter2").with(BcryptFunction.getInstance(Bcrypt.A, 10)).getResult();
+        try (var connection = open(dir)) {
+            try (var statement = connection.createStatement()) {
+                statement.execute(
+                        "CREATE TABLE authme (username VARCHAR(255), realname VARCHAR(255),"
+                                + " password VARCHAR(255), premiumUUID VARCHAR(36))");
+            }
+            execute(connection, "INSERT INTO authme VALUES ('bob', 'Bob', NULL, ?)", BOB_MOJANG);
+            execute(connection, "INSERT INTO authme VALUES ('erin', 'Erin', ?, ?)", bcrypt, ALICE);
+            execute(connection, "INSERT INTO authme VALUES ('gina', 'Gina', NULL, 'nonsense')");
+            execute(connection, "INSERT INTO authme VALUES ('frank', 'Player', ?, NULL)", bcrypt);
+            execute(connection, "INSERT INTO authme VALUES ('player', 'Player', ?, NULL)", bcrypt);
+
+            var users =
+                    new AuthMeSQLMigrateReadProvider("authme", NO_OP, connector(connection))
+                            .getAllUsers().stream()
+                                    .collect(
+                                            java.util.stream.Collectors.toMap(
+                                                    User::getLastNickname, u -> u));
+            assertEquals(
+                    java.util.Set.of("Bob", "Erin", "Gina", "frank", "Player"), users.keySet());
+            assertEquals(BOB_MOJANG, users.get("Bob").getPremiumUUID());
+            assertNull(users.get("Bob").getHashedPassword());
+            assertEquals(ALICE, users.get("Erin").getPremiumUUID());
+            assertTrue(
+                    new BCrypt2ACryptoProvider()
+                            .matches("hunter2", users.get("Erin").getHashedPassword()));
+            assertNull(users.get("Gina").getPremiumUUID());
+            assertEquals(
+                    SQLMigrateReadProvider.LOCKED_ALGORITHM,
+                    users.get("Gina").getHashedPassword().algo());
+        }
+    }
+
     private static Connection open(Path dir) throws SQLException {
         return DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("navauth.db"));
     }

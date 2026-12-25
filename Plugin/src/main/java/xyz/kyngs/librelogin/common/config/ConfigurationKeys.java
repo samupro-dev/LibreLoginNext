@@ -197,6 +197,7 @@ public final class ConfigurationKeys {
                     30000,
                     """
                     Cooldown window in milliseconds before failed password attempt counters reset.
+                    Changing it requires a restart; /librelogin reload does not apply it.
                     """,
                     ConfigurateHelper::getInt);
 
@@ -341,6 +342,7 @@ public final class ConfigurationKeys {
                     60000L,
                     """
                     Expiration window in milliseconds for tracked failed IP attempts.
+                    Changing it requires a restart; /librelogin reload does not apply it.
                     """,
                     ConfigurateHelper::getLong);
 

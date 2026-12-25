@@ -10,6 +10,7 @@ import co.aikar.commands.annotation.CommandAlias;
 import co.aikar.commands.annotation.CommandCompletion;
 import co.aikar.commands.annotation.CommandPermission;
 import co.aikar.commands.annotation.Default;
+import co.aikar.commands.annotation.Optional;
 import co.aikar.commands.annotation.Single;
 import co.aikar.commands.annotation.Subcommand;
 import co.aikar.commands.annotation.Syntax;
@@ -17,14 +18,12 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.TimeUnit;
-import xyz.kyngs.librelogin.api.database.User;
 import xyz.kyngs.librelogin.api.event.events.WrongPasswordEvent.AuthenticationSource;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.Command;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.discord.DiscordManager;
-import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.common.util.RateLimiter;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
 import xyz.kyngs.librelogin.lib.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -99,18 +98,30 @@ public class DiscordCommand<P> extends Command<P> {
      * Shows the code to type with /link on Discord. Also works while a link is required to play.
      *
      * @param sender the player
+     * @param password the account password: a linked Discord account can reset it. Not asked while
+     *     a required link is awaited (the account was just proven) and to accounts without one
      * @return a completion stage representing execution
      */
     @Subcommand("link")
-    public CompletionStage<Void> onLink(Audience sender) {
+    @Syntax("{@@syntax.discord-link}")
+    @CommandCompletion("%autocomplete.discord-link")
+    public CompletionStage<Void> onLink(Audience sender, @Single @Optional String password) {
         return runAsync(() -> {
             var player = getPlayer(sender);
-            if (!getAuthorizationProvider().isAwaitingDiscord(player)) checkAuthorized(player);
+            boolean awaiting = getAuthorizationProvider().isAwaitingDiscord(player);
+            if (!awaiting) checkAuthorized(player);
             var user = getUser(player);
             if (user.getDiscordId() != null) {
                 throw new InvalidCommandArgument(getMessage("discord.already-linked"));
             }
-            var code = discord().createLinkCode(user.getUuid());
+            var discord = discord();
+            if (!awaiting && user.isRegistered()) {
+                if (password == null) {
+                    throw new co.aikar.commands.InvalidCommandArgument(true);
+                }
+                checkPassword(user, player, password, AuthenticationSource.TFA_DISABLE);
+            }
+            var code = discord.createLinkCode(user.getUuid());
             sender.sendMessage(getMessage("discord.link-code", "%code%", code));
         });
     }
@@ -133,7 +144,7 @@ public class DiscordCommand<P> extends Command<P> {
             if (user.getDiscordId() == null) {
                 throw new InvalidCommandArgument(getMessage("discord.not-linked"));
             }
-            checkPassword(user, player, password);
+            checkPassword(user, player, password, AuthenticationSource.TFA_DISABLE);
             plugin.getDiscordManager().unlink(user, player);
             sender.sendMessage(getMessage("discord.unlinked"));
         });
@@ -163,7 +174,7 @@ public class DiscordCommand<P> extends Command<P> {
             if (user.getDiscordId() == null) {
                 throw new InvalidCommandArgument(getMessage("discord.not-linked"));
             }
-            checkPassword(user, player, password);
+            checkPassword(user, player, password, AuthenticationSource.TFA_DISABLE);
             user.setDiscordTwoFactorEnabled(enable);
             getDatabaseProvider().updateUser(user);
             sender.sendMessage(getMessage(enable ? "discord.2fa-enabled" : "discord.2fa-disabled"));
@@ -244,21 +255,5 @@ public class DiscordCommand<P> extends Command<P> {
             case "off", "false", "disable" -> false;
             default -> throw new co.aikar.commands.InvalidCommandArgument(true);
         };
-    }
-
-    private void checkPassword(User user, P player, String password) {
-        var hashed = user.getHashedPassword();
-        if (hashed == null) {
-            throw new InvalidCommandArgument(getMessage("error.no-password"));
-        }
-        var crypto = getCrypto(hashed);
-        if (crypto == null || !crypto.matches(password, hashed)) {
-            plugin.getEventProvider()
-                    .unsafeFire(
-                            plugin.getEventTypes().wrongPassword,
-                            new AuthenticWrongPasswordEvent<>(
-                                    user, player, plugin, AuthenticationSource.TFA_DISABLE));
-            throw new InvalidCommandArgument(getMessage("error.password-wrong"));
-        }
     }
 }

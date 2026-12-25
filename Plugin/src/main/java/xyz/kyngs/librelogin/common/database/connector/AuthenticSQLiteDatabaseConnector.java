@@ -6,24 +6,15 @@
 
 package xyz.kyngs.librelogin.common.database.connector;
 
-import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.SQLTransientConnectionException;
 import xyz.kyngs.librelogin.api.database.connector.SQLiteDatabaseConnector;
-import xyz.kyngs.librelogin.api.util.ThrowableFunction;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.config.ConfigurateHelper;
 import xyz.kyngs.librelogin.common.config.key.ConfigurationKey;
 
 /** SQLite database connector backed by a {@link HikariDataSource} connection pool. */
-public class AuthenticSQLiteDatabaseConnector
-        extends AuthenticDatabaseConnector<SQLException, Connection>
+public class AuthenticSQLiteDatabaseConnector extends AuthenticDatabaseConnector
         implements SQLiteDatabaseConnector {
-
-    private final HikariConfig hikariConfig;
-    private HikariDataSource dataSource;
 
     /**
      * Constructs a new SQLite connector configured with the database file path relative to the
@@ -34,8 +25,6 @@ public class AuthenticSQLiteDatabaseConnector
      */
     public AuthenticSQLiteDatabaseConnector(AuthenticLibreLogin<?, ?> plugin, String prefix) {
         super(plugin, prefix);
-
-        this.hikariConfig = new HikariConfig();
 
         hikariConfig.setPoolName("LibreLogin Next SQLite Pool");
         hikariConfig.setDriverClassName("org.sqlite.JDBC");
@@ -57,52 +46,6 @@ public class AuthenticSQLiteDatabaseConnector
                         + plugin.getDataFolder().getAbsolutePath()
                         + "/"
                         + get(Configuration.PATH));
-    }
-
-    @Override
-    public void connect() throws SQLException {
-        dataSource = new HikariDataSource(hikariConfig);
-        try (var connection = dataSource.getConnection()) {
-            // Verify connection
-        } catch (SQLException e) {
-            dataSource.close();
-            throw e;
-        }
-        connected = true;
-    }
-
-    @Override
-    public void disconnect() throws SQLException {
-        connected = false;
-        if (dataSource != null) {
-            dataSource.close();
-        }
-    }
-
-    @Override
-    public Connection obtainInterface() throws SQLException, IllegalStateException {
-        if (dataSource == null || dataSource.isClosed()) {
-            throw new IllegalStateException("Database pool is closed!");
-        }
-        return dataSource.getConnection();
-    }
-
-    @Override
-    public <V> V runQuery(ThrowableFunction<Connection, V, SQLException> function)
-            throws IllegalStateException {
-        try {
-            try (var connection = obtainInterface()) {
-                var result = function.apply(connection);
-                recordQuerySuccess();
-                return result;
-            }
-        } catch (SQLTransientConnectionException e) {
-            recordQueryFailure(e);
-            throw new RuntimeException("Transient connection error to database", e);
-        } catch (SQLException e) {
-            recordQueryFailure(e);
-            throw new RuntimeException(e);
-        }
     }
 
     /** Configuration keys specific to SQLite database connections. */

@@ -37,7 +37,9 @@ class HardeningTest {
                 "@example.com",
                 "a@b",
                 "a b@example.com",
-                "a@@example.com"
+                "a@@example.com",
+                "a\u0000b@example.com",
+                "a@exam\u0007ple.com"
             })
     void rejectsNonEmails(String email) {
         assertFalse(GeneralUtil.isValidEmail(email), email);

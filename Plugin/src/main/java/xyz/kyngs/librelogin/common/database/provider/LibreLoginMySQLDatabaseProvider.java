@@ -90,7 +90,7 @@ public class LibreLoginMySQLDatabaseProvider extends LibreLoginSQLDatabaseProvid
     }
 
     @Override
-    protected String addNicknameLookupIndex() {
+    protected String addUniqueNicknameIndex() {
         // MariaDB has no expression indexes; the unique index is used through the collation above.
         return null;
     }

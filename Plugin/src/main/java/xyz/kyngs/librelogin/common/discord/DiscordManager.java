@@ -21,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.Nullable;
+import xyz.kyngs.librelogin.api.crypto.HashedPassword;
 import xyz.kyngs.librelogin.api.database.User;
 import xyz.kyngs.librelogin.api.event.events.AuthenticatedEvent;
 import xyz.kyngs.librelogin.api.event.events.WrongPasswordEvent.AuthenticationSource;
@@ -30,6 +31,7 @@ import xyz.kyngs.librelogin.common.event.events.AuthenticDiscordLinkEvent;
 import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.common.redis.RedisPubSubHandler;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
+import xyz.kyngs.librelogin.common.util.RateLimiter;
 
 /**
  * Discord integration: account linking, login approval, login alerts, password reset codes and
@@ -55,10 +57,12 @@ public class DiscordManager<P, S> {
      *
      * @param uuid the account
      * @param discordId the Discord user who must answer
-     * @param user the account data captured at login
+     * @param password the password the login was verified with
      * @param ip the address the login came from
+     * @param player the session that typed the password
      */
-    private record Approval(UUID uuid, String discordId, User user, String ip, Object player) {}
+    private record Approval(
+            UUID uuid, String discordId, HashedPassword password, String ip, Object player) {}
 
     private final AuthenticLibreLogin<P, S> plugin;
     private final StaffWebhook webhook;
@@ -73,6 +77,7 @@ public class DiscordManager<P, S> {
             Caffeine.newBuilder().expireAfterWrite(10, TimeUnit.MINUTES).build();
     private final Cache<UUID, String> linkCodesByAccount =
             Caffeine.newBuilder().expireAfterWrite(10, TimeUnit.MINUTES).build();
+    private final RateLimiter<UUID> approvalLimiter = new RateLimiter<>(30, TimeUnit.SECONDS);
     private final Cache<String, Approval> approvals =
             Caffeine.newBuilder().expireAfterWrite(10, TimeUnit.MINUTES).build();
     // "Not me" buttons of login alerts stay valid for a day.
@@ -406,16 +411,21 @@ public class DiscordManager<P, S> {
                         || plugin.getAuthorizationProvider().isAuthorized(player)) {
                     return text("discord.reply-expired");
                 }
+                var user = plugin.getDatabaseProvider().getByUUID(approval.uuid());
+                if (user == null) return text("discord.reply-expired");
                 if (action.equals("approve")) {
+                    // Changed since the login: the owner may have locked out whoever knew the old
+                    // password.
+                    if (!discordId.equals(user.getDiscordId())
+                            || !approval.password().equals(user.getHashedPassword())) {
+                        return text("discord.reply-expired");
+                    }
                     var audience = plugin.getPlatformHandle().getAudienceForPlayer(player);
                     if (audience != null) {
                         audience.sendMessage(plugin.getMessages().getMessage("discord.approved"));
                     }
                     plugin.getAuthorizationProvider()
-                            .authorize(
-                                    approval.user(),
-                                    player,
-                                    AuthenticatedEvent.AuthenticationReason.LOGIN);
+                            .authorize(user, player, AuthenticatedEvent.AuthenticationReason.LOGIN);
                     return text("discord.reply-approved");
                 }
                 // A denied login counts as a wrong 2FA code (lockout after too many).
@@ -423,17 +433,10 @@ public class DiscordManager<P, S> {
                         .unsafeFire(
                                 plugin.getEventTypes().wrongPassword,
                                 new AuthenticWrongPasswordEvent<>(
-                                        approval.user(),
-                                        player,
-                                        plugin,
-                                        AuthenticationSource.TOTP));
+                                        user, player, plugin, AuthenticationSource.TOTP));
                 plugin.getPlatformHandle()
                         .kick(player, plugin.getMessages().getMessage("discord.denied-kick"));
-                webhook.send(
-                        text(
-                                "discord.webhook-denied",
-                                "%name%",
-                                approval.user().getLastNickname()));
+                webhook.send(text("discord.webhook-denied", "%name%", user.getLastNickname()));
                 return text("discord.reply-denied");
             }
             case "notme" -> {
@@ -470,6 +473,29 @@ public class DiscordManager<P, S> {
     // ---------------------------------------------------------------- game-side requests
 
     /**
+     * Whether a request was sent to this account in the last 30 seconds. When false, the caller
+     * must send one: the wait starts now.
+     *
+     * @param uuid the account
+     * @return true if no new request may be sent yet
+     */
+    public boolean isApprovalLimited(UUID uuid) {
+        return approvalLimiter.tryAndLimit(uuid);
+    }
+
+    /**
+     * Whether a request of this session is still waiting for its answer.
+     *
+     * @param uuid the account
+     * @param player the session
+     * @return true if it can still be approved
+     */
+    public boolean hasPendingApproval(UUID uuid, P player) {
+        return approvals.asMap().values().stream()
+                .anyMatch(approval -> approval.uuid().equals(uuid) && approval.player() == player);
+    }
+
+    /**
      * Sends a login approval request to the linked Discord account.
      *
      * @param user the account (with the password already verified)
@@ -482,7 +508,9 @@ public class DiscordManager<P, S> {
         approvals.asMap().values().removeIf(approval -> approval.uuid().equals(uuid));
         var nonce = nonce();
         var ip = plugin.getPlatformHandle().getIP(player);
-        approvals.put(nonce, new Approval(uuid, user.getDiscordId(), user, ip, player));
+        approvals.put(
+                nonce,
+                new Approval(uuid, user.getDiscordId(), user.getHashedPassword(), ip, player));
         var message =
                 text(
                         "discord.approval-request",

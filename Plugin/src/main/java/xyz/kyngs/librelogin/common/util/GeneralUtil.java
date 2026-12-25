@@ -204,7 +204,8 @@ public final class GeneralUtil {
     private static final String MIGRATION_MARKER = "migration.done";
 
     private static final Pattern EMAIL =
-            Pattern.compile("^[^@\\s]{1,64}@[^@\\s.]+(\\.[^@\\s.]+)+$");
+            Pattern.compile(
+                    "^[^@\\s\\p{Cntrl}]{1,64}@[^@\\s.\\p{Cntrl}]+(\\.[^@\\s.\\p{Cntrl}]+)+$");
 
     private static final Pattern DOMAIN =
             Pattern.compile(

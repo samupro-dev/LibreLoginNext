@@ -6,24 +6,23 @@
 
 package xyz.kyngs.librelogin.common.database.connector;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import xyz.kyngs.librelogin.api.database.connector.DatabaseConnector;
+import xyz.kyngs.librelogin.api.database.connector.SQLDatabaseConnector;
+import xyz.kyngs.librelogin.api.util.ThrowableFunction;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.config.key.ConfigurationKey;
 
 /**
- * Base abstract database connector providing failure tracking, recovery handling, and configuration
- * access.
- *
- * @param <E> the type of exception thrown by this connector
- * @param <I> the interface type used to interact with the database (e.g. {@link
- *     java.sql.Connection})
+ * Base database connector backed by a {@link HikariDataSource} connection pool, providing failure
+ * tracking, recovery handling, and configuration access. Subclasses only configure the pool.
  */
-public abstract class AuthenticDatabaseConnector<E extends Exception, I>
-        implements DatabaseConnector<E, I> {
+public abstract class AuthenticDatabaseConnector implements SQLDatabaseConnector {
 
     private static final int MAX_CONSECUTIVE_FAILURES = 3;
     // HikariCP's default keepalive interval, and the minimum it accepts.
@@ -34,6 +33,8 @@ public abstract class AuthenticDatabaseConnector<E extends Exception, I>
 
     protected final AuthenticLibreLogin<?, ?> plugin;
     protected final String prefix;
+    protected final HikariConfig hikariConfig = new HikariConfig();
+    private HikariDataSource dataSource;
     private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
     protected volatile boolean connected = false;
     private final AtomicBoolean probing = new AtomicBoolean(false);
@@ -80,18 +81,61 @@ public abstract class AuthenticDatabaseConnector<E extends Exception, I>
     }
 
     /**
-     * Checks whether the database answers. JDBC connectors validate a pooled connection.
+     * Checks whether the database answers.
      *
      * @return {@code true} if the database is reachable
      * @throws Exception if obtaining the connection fails
      */
     protected boolean probe() throws Exception {
-        if (obtainInterface() instanceof Connection connection) {
-            try (connection) {
-                return connection.isValid(PROBE_TIMEOUT_SECONDS);
-            }
+        try (var connection = obtainInterface()) {
+            return connection.isValid(PROBE_TIMEOUT_SECONDS);
         }
-        return false;
+    }
+
+    @Override
+    public void connect() throws SQLException {
+        dataSource = new HikariDataSource(hikariConfig);
+        try (var connection = dataSource.getConnection()) {
+            // Verify connection
+        } catch (SQLException e) {
+            dataSource.close();
+            throw e;
+        }
+        connected = true;
+    }
+
+    @Override
+    public void disconnect() throws SQLException {
+        connected = false;
+        if (dataSource != null) {
+            dataSource.close();
+        }
+    }
+
+    @Override
+    public Connection obtainInterface() throws SQLException, IllegalStateException {
+        if (dataSource == null || dataSource.isClosed()) {
+            throw new IllegalStateException("Database pool is closed!");
+        }
+        return dataSource.getConnection();
+    }
+
+    @Override
+    public <V> V runQuery(ThrowableFunction<Connection, V, SQLException> function)
+            throws IllegalStateException {
+        try {
+            try (var connection = obtainInterface()) {
+                var result = function.apply(connection);
+                recordQuerySuccess();
+                return result;
+            }
+        } catch (SQLTransientConnectionException e) {
+            recordQueryFailure(e);
+            throw new RuntimeException("Transient connection error to database", e);
+        } catch (SQLException e) {
+            recordQueryFailure(e);
+            throw new RuntimeException(e);
+        }
     }
 
     /**
@@ -104,9 +148,8 @@ public abstract class AuthenticDatabaseConnector<E extends Exception, I>
     }
 
     /**
-     * Records a query execution failure. If consecutive failures exceed the allowed threshold,
-     * marks the connector as disconnected and initiates a graceful proxy shutdown to prevent
-     * unauthorized access.
+     * Records a query execution failure. After too many in a row {@link #connected()} reports the
+     * database as down, and logins are refused, until a probe succeeds.
      *
      * @param t the throwable cause of the query failure
      */
@@ -142,8 +185,11 @@ public abstract class AuthenticDatabaseConnector<E extends Exception, I>
     static boolean isStatementError(Throwable t) {
         if (t instanceof SQLException sql) {
             var state = sql.getSQLState();
-            // SQLSTATE class 23 = integrity constraint violation, 42 = syntax/access rule.
-            if (state != null) return state.startsWith("23") || state.startsWith("42");
+            // SQLSTATE class 22 = invalid value (typed by a player), 23 = integrity constraint
+            // violation, 42 = syntax/access rule.
+            if (state != null) {
+                return state.startsWith("22") || state.startsWith("23") || state.startsWith("42");
+            }
             // sqlite-jdbc sets no SQLState; its primary result code is the vendor code:
             // 1 = SQLITE_ERROR (syntax/missing table), 19 = CONSTRAINT, 20 = MISMATCH.
             int code = sql.getErrorCode();

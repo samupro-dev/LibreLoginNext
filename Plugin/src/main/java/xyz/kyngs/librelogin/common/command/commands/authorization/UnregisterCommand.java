@@ -22,7 +22,6 @@ import xyz.kyngs.librelogin.api.event.events.WrongPasswordEvent.AuthenticationSo
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.Command;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
-import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
 
 /**
@@ -81,20 +80,7 @@ public class UnregisterCommand<P> extends Command<P> {
                 throw new InvalidCommandArgument(getMessage("error.no-password"));
             }
 
-            var hashed = user.getHashedPassword();
-            if (hashed == null) {
-                throw new InvalidCommandArgument(getMessage("error.no-password"));
-            }
-
-            var crypto = getCrypto(hashed);
-            if (!crypto.matches(password, hashed)) {
-                plugin.getEventProvider()
-                        .unsafeFire(
-                                plugin.getEventTypes().wrongPassword,
-                                new AuthenticWrongPasswordEvent<>(
-                                        user, player, plugin, AuthenticationSource.UNREGISTER));
-                throw new InvalidCommandArgument(getMessage("error.password-wrong"));
-            }
+            checkPassword(user, player, password, AuthenticationSource.UNREGISTER);
 
             user.setHashedPassword(null);
             user.setSecret(null);

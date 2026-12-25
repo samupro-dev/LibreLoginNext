@@ -312,6 +312,10 @@ public class AuthenticAuthorizationProvider<P, S> extends AuthenticHandler<P, S>
 
         synchronized (stateLock) {
             authorized.remove(uuid);
+            // Left by a previous session with the same UUID.
+            awaiting2FA.remove(uuid);
+            awaitingEmail.remove(uuid);
+            awaitingDiscord.remove(uuid);
             unAuthorized.put(uuid, user.isRegistered());
         }
 

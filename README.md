@@ -84,7 +84,7 @@ With `mail.enabled` and the SMTP settings in the `mail` section, players add a r
 
 The `discord` section (off by default, restart required) runs a Discord bot built on JDA. It needs a bot token but no privileged intents. You can read the token from an environment variable with `token = ${?DISCORD_TOKEN}`.
 
-- `/auth link` shows a code that the player sends with `/link` on Discord. Each Discord account can link to one Minecraft account.
+- `/auth link <password>` shows a code that the player sends with `/link` on Discord. Each Discord account can link to one Minecraft account.
 - `/auth 2fa on <password>` makes every login wait for **Approve** or **Deny** in a direct message. Accounts that also use TOTP can still log in with the 2FA code if the bot is offline.
 - Login alerts with a **Not me** button that ends the session (`/auth alerts on|off`).
 - Password reset codes by direct message (`/auth reset`, and the "Forgot password?" dialog).
@@ -212,7 +212,7 @@ Every permission is under `librelogin.*`, and **none is granted by default**: gi
 | `/cracked` | | `[password] [passwordRepeat]` | `librelogin.command.cracked` |
 | `/2fa` | `/totp` | none, `confirm <code>`, `codes <password>`, `disable <password>` | `librelogin.command.2fa` |
 | `/email` | | `set <address> [password]`, `verify <code>`, `reset`, `reset confirm <code> <password> <passwordRepeat>` | `librelogin.command.email` |
-| `/auth` | | none (status), `link`, `unlink <password>`, `2fa <on\|off> <password>`, `alerts <on\|off>`, `reset`, `reset confirm <code> <new_password> <new_password>` | `librelogin.command.auth` |
+| `/auth` | | none (status), `link <password>`, `unlink <password>`, `2fa <on\|off> <password>`, `alerts <on\|off>`, `reset`, `reset confirm <code> <new_password> <new_password>` | `librelogin.command.auth` |
 
 | Other permission | Effect |
 |---|---|
@@ -255,7 +255,7 @@ Every permission is under `librelogin.*`, and **none is granted by default**: gi
 
 | Source | `migration.type` | Imported |
 |---|---|---|
-| AuthMeReloaded | `authme-sqlite`, `authme-mysql`, `authme-postgresql` | Accounts and password hashes. |
+| AuthMeReloaded | `authme-sqlite`, `authme-mysql`, `authme-postgresql` | Accounts, password hashes and premium accounts (AuthMe 6). |
 | FastLogin | `fastlogin-sqlite`, `fastlogin-mysql` | Premium flags of existing accounts. |
 | LoginTo | `loginto-sqlite`, `loginto-mysql` | Accounts, registration dates and password hashes. |
 | NavAuth | `navauth-sqlite`, `navauth-mysql`, `navauth-postgresql` | Accounts, premium bindings, password hashes, 2FA secrets, dates and last IP. |
@@ -277,7 +277,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.github.samupro-dev.LibreLoginNext:API:0.26.6")
+    compileOnly("com.github.samupro-dev.LibreLoginNext:API:0.26.7")
 }
 ```
 

@@ -16,9 +16,11 @@ import xyz.kyngs.librelogin.api.crypto.CryptoProvider;
 import xyz.kyngs.librelogin.api.crypto.HashedPassword;
 import xyz.kyngs.librelogin.api.database.ReadWriteDatabaseProvider;
 import xyz.kyngs.librelogin.api.database.User;
+import xyz.kyngs.librelogin.api.event.events.WrongPasswordEvent.AuthenticationSource;
 import xyz.kyngs.librelogin.api.premium.PremiumException;
 import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.authorization.AuthenticAuthorizationProvider;
+import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
 import xyz.kyngs.librelogin.common.util.PlatformAudience;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
@@ -152,6 +154,53 @@ public class Command<P> extends BaseCommand {
             throw new InvalidCommandArgument(getMessage("error.password-corrupted"));
         }
         return crypto;
+    }
+
+    /**
+     * Refuses a password check while the account is locked or its address used up its attempts.
+     *
+     * @param player the player typing the password
+     * @param user the account
+     * @throws InvalidCommandArgument if no attempt is allowed for now
+     */
+    protected void checkAttemptsAllowed(P player, User user) {
+        if (plugin.getLoginTryListener().isIpRateLimited(player)) {
+            var message = getMessage("kick.error-ip-rate-limited");
+            // A player who is already in the game may only share the address with the guesser.
+            if (!getAuthorizationProvider().isAuthorized(player)) {
+                plugin.getPlatformHandle().kick(player, message);
+            }
+            throw new InvalidCommandArgument(message);
+        }
+
+        var locked = plugin.getLoginTryListener().remainingLockoutSeconds(user.getUuid());
+        if (locked > 0) {
+            throw new InvalidCommandArgument(
+                    getMessage("error.login-locked", "%seconds%", String.valueOf(locked)));
+        }
+    }
+
+    /**
+     * Verifies the account password. Every command that asks for it must use this method, so that
+     * none of them can be used to guess passwords without limits.
+     *
+     * @param user the account
+     * @param player the player typing the password
+     * @param password the typed password
+     * @param source what the password is asked for
+     * @throws InvalidCommandArgument if it is wrong, missing, or no attempt is allowed for now
+     */
+    protected void checkPassword(
+            User user, P player, String password, AuthenticationSource source) {
+        checkAttemptsAllowed(player, user);
+        var hashed = user.getHashedPassword();
+        if (!getCrypto(hashed).matches(password, hashed)) {
+            plugin.getEventProvider()
+                    .unsafeFire(
+                            plugin.getEventTypes().wrongPassword,
+                            new AuthenticWrongPasswordEvent<>(user, player, plugin, source));
+            throw new InvalidCommandArgument(getMessage("error.password-wrong"));
+        }
     }
 
     /**

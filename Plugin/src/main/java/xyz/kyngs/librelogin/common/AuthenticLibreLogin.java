@@ -295,10 +295,6 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         cancelOnExit = Multimaps.synchronizedSetMultimap(HashMultimap.create());
     }
 
-    public Map<Class<?>, DatabaseConnectorRegistration<?, ?>> getDatabaseConnectors() {
-        return databaseConnectors;
-    }
-
     @Override
     public <E extends Exception, C extends DatabaseConnector<E, ?>> void registerDatabaseConnector(
             Class<?> clazz, ThrowableFunction<String, C, E> factory, String id) {
@@ -679,7 +675,9 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                 long intervalMillis = redisService.getHeartbeatIntervalSeconds() * 1000L;
                 repeat(this::sendRedisHeartbeat, intervalMillis, intervalMillis);
             } else {
-                logger.warn("Redis clustering failed to connect, continuing in standalone mode.");
+                logger.error(
+                        "Could not connect to Redis: this node runs alone and does not see the"
+                            + " logins of the other nodes. Restart it once Redis is available.");
                 // Release what connect() allocated, and do not let other features (Discord through
                 // another proxy) believe that Redis is there.
                 try {
@@ -1527,9 +1525,20 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
         }
     }
 
+    /**
+     * Whether a server (a world on Paper) is a limbo: configured, or registered through the API.
+     *
+     * @param serverName the server name
+     * @return true if it is a limbo
+     */
+    public boolean isLimbo(String serverName) {
+        return getServerHandler().getLimboServers().stream()
+                .anyMatch(server -> platformHandle.getServerName(server).equals(serverName));
+    }
+
     private void saveLastServer(UUID uuid, String server) {
         var user = databaseProvider.getByUUID(uuid);
-        if (user != null && !getConfiguration().get(LIMBO).contains(server)) {
+        if (user != null && !isLimbo(server)) {
             user.setLastServer(server);
             databaseProvider.updateUser(user);
         }
@@ -1543,7 +1552,9 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
      * @param players the online players
      */
     protected void saveLastServersNow(Collection<? extends P> players) {
-        if (databaseProvider == null || !configuration.get(REMEMBER_LAST_SERVER)) {
+        if (databaseProvider == null
+                || getServerHandler() == null
+                || !configuration.get(REMEMBER_LAST_SERVER)) {
             return;
         }
         // Read on the calling thread (the main thread on Paper), written on another one: the
@@ -1565,11 +1576,7 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
                                                     .LibreLoginSQLDatabaseProvider
                                             sql) {
                                 // One batch instead of a read and a write per player.
-                                pending.keySet()
-                                        .removeIf(uuid ->
-                                                configuration
-                                                        .get(LIMBO)
-                                                        .contains(pending.get(uuid)));
+                                pending.values().removeIf(this::isLimbo);
                                 try {
                                     sql.saveLastServers(pending);
                                 } catch (RuntimeException e) {
@@ -1713,10 +1720,6 @@ public abstract class AuthenticLibreLogin<P, S> implements LibreLoginPlugin<P, S
 
     public boolean floodgateEnabled() {
         return floodgateApi != null;
-    }
-
-    public boolean luckpermsEnabled() {
-        return luckpermsApi != null;
     }
 
     public boolean fromFloodgate(UUID uuid) {

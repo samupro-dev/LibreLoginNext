@@ -11,6 +11,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import java.net.InetSocketAddress;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -150,7 +151,8 @@ public class VelocityPlatformHandle implements PlatformHandle<Player, Registered
         if (player != null) {
             virt = player.getVirtualHost().orElse(null);
         }
-        return virt == null ? null : virt.getHostString();
+        // Lower case like the forced hosts: the client sends the address as it was typed.
+        return virt == null ? null : virt.getHostString().toLowerCase(Locale.ROOT);
     }
 
     @Override

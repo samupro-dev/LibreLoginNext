@@ -21,6 +21,7 @@ import com.github.retrooper.packetevents.wrapper.login.client.WrapperLoginClient
 import com.github.retrooper.packetevents.wrapper.login.client.WrapperLoginClientLoginStart;
 import com.github.retrooper.packetevents.wrapper.login.server.WrapperLoginServerDisconnect;
 import com.github.retrooper.packetevents.wrapper.login.server.WrapperLoginServerEncryptionRequest;
+import io.github.retrooper.packetevents.util.SpigotReflectionUtil;
 import io.netty.channel.Channel;
 import io.netty.util.AttributeKey;
 import java.io.IOException;
@@ -56,7 +57,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
@@ -136,6 +136,9 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
             AttributeKey.valueOf("librelogin_key_response_queued");
     private static final AttributeKey<Boolean> OPTIONS_APPLIED_QUEUED =
             AttributeKey.valueOf("librelogin_options_applied_queued");
+    // Set once Mojang confirmed the session of the connection.
+    private static final AttributeKey<Boolean> SESSION_VERIFIED =
+            AttributeKey.valueOf("librelogin_session_verified");
     // Exact (case-insensitive) names of online players, readable from Netty and worker threads.
     // Bukkit#getPlayer(String) is a prefix match and is not safe off the main thread.
     private final Set<String> onlineNames = ConcurrentHashMap.newKeySet();
@@ -218,17 +221,31 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         return spawnLocationCache;
     }
 
+    /**
+     * Keeps the real location of a player who leaves from limbo in the player's own data, which the
+     * server saves afterwards: the cache alone is lost after 10 minutes or a restart.
+     *
+     * @param player the leaving player
+     */
+    void saveOrigin(Player player) {
+        if (originStore == null
+                || (plugin.getAuthorizationProvider().isAuthorized(player)
+                        && !plugin.isLimbo(player.getWorld().getName()))) {
+            return;
+        }
+        var origin = spawnLocationCache.getIfPresent(player.getUniqueId());
+        if (origin != null) {
+            originStore.save(player, origin);
+        }
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         var player = event.getPlayer();
-        if (originStore != null && !plugin.getAuthorizationProvider().isAuthorized(player)) {
-            // Saved with the player data after this event; the cache alone is lost after 10
-            // minutes or a restart, and the player is saved in limbo.
-            var origin = spawnLocationCache.getIfPresent(player.getUniqueId());
-            if (origin != null) {
-                originStore.save(player, origin);
-            }
-        }
+        // Paper saves the player before closing the inventory: items left in the crafting grid
+        // would be lost.
+        player.closeInventory();
+        saveOrigin(player);
         onlineNames.remove(player.getName().toLowerCase(Locale.ROOT));
         onPlayerDisconnect(player);
     }
@@ -283,6 +300,12 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         }
 
         onPostLogin(player, data);
+
+        // Saved in limbo by an earlier visit, but already logged in (session or premium).
+        if (plugin.getAuthorizationProvider().isAuthorized(player)
+                && plugin.isLimbo(player.getWorld().getName())) {
+            plugin.authorize(player, data, plugin.getPlatformHandle().getAudienceForPlayer(player));
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -310,6 +333,8 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
                 var newProfile = PaperUtil.createProfileSafe(user.getUuid(), event.getName());
                 event.setPlayerProfile(newProfile);
                 readOnlyUserCache.put(user.getUuid(), user);
+                // Left by an attempt that ended before the join.
+                refusedJoins.invalidate(user.getUuid());
                 ipCache.put(user.getUuid(), event.getAddress().getHostAddress());
             }
         } catch (InvalidCommandArgument e) {
@@ -353,25 +378,22 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
 
         ipCache.invalidate(puuid);
 
-        var world = chooseServer(puuid, ip, readOnlyUserCache.getIfPresent(puuid));
+        var world = chooseServer(puuid, null, ip, readOnlyUserCache.getIfPresent(puuid));
         if (world.value() == null) {
             refusedJoins.put(puuid, "kick.no-" + (world.key() ? "lobby" : "limbo"));
             return null;
         }
 
-        Function<World, Boolean> isLimbo =
-                w -> plugin.getConfiguration().get(ConfigurationKeys.LIMBO).contains(w.getName());
-
         World chosenWorld = world.value();
         boolean isAuthenticated = world.key();
 
         if (!isNewPlayer
-                && !isLimbo.apply(eventSpawnLocation.getWorld())
-                && isLimbo.apply(chosenWorld)) {
+                && !plugin.isLimbo(eventSpawnLocation.getWorld().getName())
+                && plugin.isLimbo(chosenWorld.getName())) {
             spawnLocationCache.put(puuid, eventSpawnLocation);
         }
 
-        if (isAuthenticated && !isLimbo.apply(chosenWorld)) {
+        if (isAuthenticated && !plugin.isLimbo(chosenWorld.getName())) {
             joinedWhileDead.invalidate(puuid);
             return null;
         }
@@ -557,6 +579,7 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
 
             try {
                 if (hasJoined(username, serverId, address.getAddress())) {
+                    markSessionVerified(event.getChannel());
                     receiveFakeStartPacket(
                             username, data.publicKey(), event.getChannel(), data.uuid());
                 } else {
@@ -570,6 +593,27 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
                 kick("kick.session-verify-failed", "Cannot verify session", user);
             }
         }
+    }
+
+    /**
+     * Whether the packet changes the inventory of a player who is not logged in. No Bukkit event
+     * that {@link Blockers} could cancel exists for these: a book is written before its event, and
+     * the recipe book moves items to the crafting grid.
+     *
+     * @param event the packet receive event
+     * @return {@code true} if the packet must be dropped
+     */
+    public boolean isBlockedInLimbo(PacketReceiveEvent event) {
+        var type = event.getPacketType();
+        if (type != PacketType.Play.Client.EDIT_BOOK
+                && type != PacketType.Play.Client.CRAFT_RECIPE_REQUEST) {
+            return false;
+        }
+        Player player = event.getPlayer();
+        var authorization = plugin.getAuthorizationProvider();
+        return player == null
+                || !authorization.isAuthorized(player)
+                || authorization.isAwaiting2FA(player);
     }
 
     /**
@@ -650,6 +694,18 @@ public class PaperListeners extends AuthenticListeners<PaperLibreLogin, Player, 
         return keyExchangeLogin != null
                 ? keyExchangeLogin.hasKeyRequest(address)
                 : encryptionDataCache.getIfPresent(address) != null;
+    }
+
+    static void markSessionVerified(Object channel) {
+        ((Channel) channel).attr(SESSION_VERIFIED).set(Boolean.TRUE);
+    }
+
+    @Override
+    protected boolean isSessionVerified(Player player) {
+        // Not PlayerManager#getChannel: it looks the channel up by UUID, and while the owner is
+        // connecting too it returns the owner's channel for an offline client with the same name.
+        return SpigotReflectionUtil.getChannel(player) instanceof Channel channel
+                && channel.attr(SESSION_VERIFIED).get() != null;
     }
 
     void receiveFakeStartPacket(

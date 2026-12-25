@@ -26,7 +26,6 @@ import xyz.kyngs.librelogin.common.command.Command;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.database.AuthenticDatabaseProvider;
-import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.common.mail.AuthenticEMailHandler;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
 import xyz.kyngs.librelogin.common.util.RateLimiter;
@@ -86,20 +85,7 @@ public class EMailCommand<P> extends Command<P> {
                 if (password == null) {
                     throw new co.aikar.commands.InvalidCommandArgument(true);
                 }
-                var hashed = user.getHashedPassword();
-                if (hashed == null) {
-                    throw new InvalidCommandArgument(getMessage("error.no-password"));
-                }
-                var crypto = getCrypto(hashed);
-
-                if (!crypto.matches(password, hashed)) {
-                    plugin.getEventProvider()
-                            .unsafeFire(
-                                    plugin.getEventTypes().wrongPassword,
-                                    new AuthenticWrongPasswordEvent<>(
-                                            user, player, plugin, AuthenticationSource.SET_EMAIL));
-                    throw new InvalidCommandArgument(getMessage("error.password-wrong"));
-                }
+                checkPassword(user, player, password, AuthenticationSource.SET_EMAIL);
             }
 
             if (!GeneralUtil.isValidEmail(mail)) {

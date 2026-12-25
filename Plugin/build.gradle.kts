@@ -180,9 +180,8 @@ dependencies {
         exclude(group = "com.google.crypto.tink", module = "tink")
     }
     constraints {
-        // OkHttp 5.5.1 (from JDA) declares Okio 3.18.1; 3.18.2 restores base64 padding broken in
-        // 3.18.1.
-        implementation("com.squareup.okio:okio:3.18.2")
+        // OkHttp 5.5.1 (from JDA) declares Okio 3.18.1, which breaks base64 padding.
+        implementation("com.squareup.okio:okio:3.19.0")
     }
 
     // Platform and integration APIs, provided at runtime by the server or other plugins
@@ -202,6 +201,7 @@ dependencies {
     // Platform-provided libraries; Gson 2.8.0 is the oldest version shipped by a supported server
     testRuntimeOnly("com.google.guava:guava:32.1.3-jre")
     testRuntimeOnly("com.google.code.gson:gson:2.8.0")
+    testRuntimeOnly("org.apache.logging.log4j:log4j-core:2.26.1")
 }
 
 tasks.test {

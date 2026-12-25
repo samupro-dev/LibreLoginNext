@@ -29,21 +29,18 @@ public class Blockers {
     private final AuthorizationProvider<Player> authorizationProvider;
     private final HoconPluginConfiguration configuration;
     private final Messages messages;
+    private final VelocityLibreLogin plugin;
 
     /**
      * Constructs a new {@code Blockers} listener.
      *
-     * @param authorizationProvider the provider supplying player authorization states
-     * @param configuration the plugin configuration
-     * @param messages the localized messages provider
+     * @param plugin the Velocity LibreLogin plugin instance
      */
-    public Blockers(
-            AuthorizationProvider<Player> authorizationProvider,
-            HoconPluginConfiguration configuration,
-            Messages messages) {
-        this.authorizationProvider = authorizationProvider;
-        this.configuration = configuration;
-        this.messages = messages;
+    public Blockers(VelocityLibreLogin plugin) {
+        this.plugin = plugin;
+        this.authorizationProvider = plugin.getAuthorizationProvider();
+        this.configuration = plugin.getConfiguration();
+        this.messages = plugin.getMessages();
     }
 
     /**
@@ -123,9 +120,7 @@ public class Blockers {
     public void onServerConnect(ServerPreConnectEvent event) {
         if (!authorizationProvider.isAuthorized(event.getPlayer())
                 || authorizationProvider.isAwaiting2FA(event.getPlayer())) {
-            if (!configuration
-                    .get(ConfigurationKeys.LIMBO)
-                    .contains(event.getOriginalServer().getServerInfo().getName())) {
+            if (!plugin.isLimbo(event.getOriginalServer().getServerInfo().getName())) {
                 event.setResult(ServerPreConnectEvent.ServerResult.denied());
             }
         }

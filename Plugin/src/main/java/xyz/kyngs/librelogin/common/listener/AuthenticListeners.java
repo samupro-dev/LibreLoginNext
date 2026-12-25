@@ -29,6 +29,7 @@ import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
 import xyz.kyngs.librelogin.common.database.AuthenticDatabaseProvider;
 import xyz.kyngs.librelogin.common.database.AuthenticUser;
+import xyz.kyngs.librelogin.common.database.provider.LibreLoginSQLDatabaseProvider;
 import xyz.kyngs.librelogin.common.event.events.AuthenticAuthenticatedEvent;
 import xyz.kyngs.librelogin.common.util.GeneralUtil;
 
@@ -41,7 +42,7 @@ import xyz.kyngs.librelogin.common.util.GeneralUtil;
  * @param <P> the platform-specific player type
  * @param <S> the platform-specific server type
  */
-public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> {
+public abstract class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> {
 
     /**
      * Fast-path, zero-allocation validator for Minecraft usernames.
@@ -161,11 +162,16 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
             platformHandle.kick(player, plugin.getMessages().getMessage("kick.database-error"));
             return;
         }
+        var autoLogin = user.autoLoginEnabled();
+        if (autoLogin && !isSessionVerified(player)) {
+            platformHandle.kick(player, plugin.getMessages().getMessage("kick.invalid-session"));
+            return;
+        }
         var sessionTime =
                 Duration.ofSeconds(
                         plugin.getConfiguration().get(ConfigurationKeys.SESSION_TIMEOUT));
 
-        if (user.autoLoginEnabled()) {
+        if (autoLogin) {
             plugin.getAuthorizationProvider().markAuthorized(uuid);
             if (!plugin.getMessages().isEmpty("info.premium-logged-in")) {
                 plugin.delay(
@@ -212,12 +218,28 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
         user.setLastSeen(Timestamp.valueOf(LocalDateTime.now()));
 
         var finalUser = user;
-        GeneralUtil.runAsync(() -> plugin.getDatabaseProvider().updateUser(finalUser));
+        GeneralUtil.runAsync(() -> saveLastSeen(finalUser))
+                .exceptionally(throwable -> {
+                    plugin.getLogger()
+                            .error("Failed to save the last seen date of " + uuid, throwable);
+                    return null;
+                });
 
         if (plugin.getPlayerForUUID(uuid) != player) {
             // The player disconnected while this login was processed (the quit cleanup already
             // ran): undo the presence and tracking state registered above.
             onPlayerDisconnect(player);
+        }
+    }
+
+    private void saveLastSeen(User user) {
+        var database = plugin.getDatabaseProvider();
+        if (database instanceof LibreLoginSQLDatabaseProvider sql) {
+            // Only that column: this copy can be minutes old (resource packs), and writing it back
+            // would undo a password or premium change made meanwhile.
+            sql.saveLastSeen(user.getUuid(), user.getLastSeen());
+        } else {
+            database.updateUser(user);
         }
     }
 
@@ -324,6 +346,11 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
 
                     @SuppressWarnings("ConstantConditions")
                     var autoLogin = userByName.autoLoginEnabled();
+                    if (autoLogin && !premiumID.equals(userByName.getPremiumUUID())) {
+                        // The name now belongs to another Mojang account: its owner would pass
+                        // the session check and enter the account of the previous owner.
+                        return nameMismatch(userByName);
+                    }
                     if (autoLogin) {
                         return new PreLoginResult(PreLoginState.FORCE_ONLINE, null, userByName);
                     }
@@ -386,16 +413,12 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
         return switch (ProfileConflictResolutionStrategy.valueOf(
                 plugin.getConfiguration()
                         .get(ConfigurationKeys.PROFILE_CONFLICT_RESOLUTION_STRATEGY))) {
-            case BLOCK ->
-                    new PreLoginResult(
-                            PreLoginState.DENIED,
-                            plugin.getMessages()
-                                    .getMessage(
-                                            "kick.name-mismatch",
-                                            "%nickname%",
-                                            conflicting.getLastNickname()),
-                            null);
-            case USE_OFFLINE -> new PreLoginResult(PreLoginState.FORCE_OFFLINE, null, null);
+            case BLOCK -> nameMismatch(conflicting);
+            case USE_OFFLINE ->
+                    // An account without a password must never be opened to offline clients.
+                    conflicted.autoLoginEnabled()
+                            ? nameMismatch(conflicting)
+                            : new PreLoginResult(PreLoginState.FORCE_OFFLINE, null, null);
             case OVERWRITE -> {
                 if (plugin.getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> sql) {
                     // Keep a copy in librepremium_data_archive instead of an irreversible delete.
@@ -409,6 +432,24 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
             }
         };
     }
+
+    private PreLoginResult nameMismatch(User owner) {
+        return new PreLoginResult(
+                PreLoginState.DENIED,
+                plugin.getMessages()
+                        .getMessage("kick.name-mismatch", "%nickname%", owner.getLastNickname()),
+                null);
+    }
+
+    /**
+     * Whether Mojang confirmed the session of this connection. A premium account is never logged in
+     * automatically without it: the account can become premium while an offline client is already
+     * past the pre-login checks.
+     *
+     * @param player the platform player instance
+     * @return {@code true} if the player owns the Mojang account
+     */
+    protected abstract boolean isSessionVerified(P player);
 
     /**
      * Checks and validates a user by their username, validating casing consistency, username
@@ -551,6 +592,7 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
             P player, @Nullable String ip, @Nullable User user) {
         return chooseServer(
                 platformHandle.getUUIDForPlayer(player),
+                player,
                 ip == null ? platformHandle.getIP(player) : ip,
                 user);
     }
@@ -560,13 +602,14 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
      * and authentication state.
      *
      * @param uuid the player's unique identifier
+     * @param player the platform player instance, or null where it does not exist yet (Paper)
      * @param ip the player's IP address
      * @param user the user database record, or null
      * @return a {@link BiHolder} where key is true if player is authorized, and value is the
      *     destination server
      */
     protected BiHolder<Boolean, S> chooseServer(
-            UUID uuid, @NotNull String ip, @Nullable User user) {
+            UUID uuid, @Nullable P player, @NotNull String ip, @Nullable User user) {
         var fromFloodgate = plugin.fromFloodgate(uuid);
 
         var sessionTime =
@@ -583,7 +626,7 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
                                         + " Defaulting to Limbo.",
                                 uuid);
                 return new BiHolder<>(
-                        false, plugin.getServerHandler().chooseLimboServer(null, null));
+                        false, plugin.getServerHandler().chooseLimboServer(null, player));
             }
             user = plugin.getDatabaseProvider().getByUUID(uuid);
         }
@@ -592,9 +635,9 @@ public class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S>, P, S> 
                 || (user != null
                         && (user.autoLoginEnabled() || hasValidSession(user, ip, sessionTime)))) {
             return new BiHolder<>(
-                    true, plugin.getServerHandler().chooseLobbyServer(user, null, true, false));
+                    true, plugin.getServerHandler().chooseLobbyServer(user, player, true, false));
         } else {
-            return new BiHolder<>(false, plugin.getServerHandler().chooseLimboServer(user, null));
+            return new BiHolder<>(false, plugin.getServerHandler().chooseLimboServer(user, player));
         }
     }
 }

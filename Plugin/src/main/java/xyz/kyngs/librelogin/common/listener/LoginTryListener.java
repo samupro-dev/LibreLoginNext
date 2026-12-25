@@ -149,6 +149,10 @@ public class LoginTryListener<P, S> {
     }
 
     private void onAuthenticated(AuthenticatedEvent<P, S> authenticatedEvent) {
+        // A resumed session proves nothing: rejoining must not give new attempts.
+        if (authenticatedEvent.getReason() == AuthenticatedEvent.AuthenticationReason.SESSION) {
+            return;
+        }
         var uuid = plugin.getPlatformHandle().getUUIDForPlayer(authenticatedEvent.getPlayer());
         if (uuid != null) {
             loginTries.invalidate(uuid);

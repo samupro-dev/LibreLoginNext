@@ -34,6 +34,10 @@ public class PacketListener extends PacketListenerAbstract {
         if (event.isCancelled()) {
             return;
         }
+        if (delegate.isBlockedInLimbo(event)) {
+            event.setCancelled(true);
+            return;
+        }
         if (!delegate.handlesLoginPacket(event)) {
             return;
         }

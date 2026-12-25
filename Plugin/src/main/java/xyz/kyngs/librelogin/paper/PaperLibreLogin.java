@@ -148,6 +148,11 @@ public class PaperLibreLogin extends AuthenticLibreLogin<Player, World> {
             getLogger().error("Failed to save player data on shutdown", t);
         }
         try {
+            if (listeners != null) Bukkit.getOnlinePlayers().forEach(listeners::saveOrigin);
+        } catch (Throwable t) {
+            getLogger().error("Failed to save the locations of players in limbo", t);
+        }
+        try {
             org.bukkit.event.HandlerList.unregisterAll(bootstrap);
         } catch (Throwable ignored) {
         }
@@ -254,6 +259,11 @@ public class PaperLibreLogin extends AuthenticLibreLogin<Player, World> {
                         .registerListener(new PacketListener(listeners));
 
         started = true;
+    }
+
+    /** Remembers where the player is, to return there after limbo. */
+    void rememberLocation(Player player) {
+        listeners.getSpawnLocationCache().put(player.getUniqueId(), player.getLocation());
     }
 
     @Override

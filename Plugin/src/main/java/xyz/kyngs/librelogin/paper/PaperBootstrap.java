@@ -34,7 +34,6 @@ public class PaperBootstrap extends JavaPlugin implements LibreLoginProvider<Pla
             "Authentication is unavailable on this server. Please contact an administrator.";
 
     private PaperLibreLogin libreLogin;
-    private volatile boolean lockdown;
 
     @Override
     public @Nullable ChunkGenerator getDefaultWorldGenerator(
@@ -76,6 +75,8 @@ public class PaperBootstrap extends JavaPlugin implements LibreLoginProvider<Pla
             enterLockdown(t);
             return;
         }
+        // enable() can disable this plugin and return normally (online mode, behind a proxy).
+        if (!isEnabled()) return;
         // Bukkit drops the registration itself when this plugin is disabled.
         getServer()
                 .getServicesManager()
@@ -108,17 +109,7 @@ public class PaperBootstrap extends JavaPlugin implements LibreLoginProvider<Pla
         getServer().getPluginManager().disablePlugin(this);
     }
 
-    /**
-     * Returns whether initialization failed and every join is being denied.
-     *
-     * @return {@code true} in lockdown mode
-     */
-    public boolean isLockdown() {
-        return lockdown;
-    }
-
     private void enterLockdown(@Nullable Throwable cause) {
-        lockdown = true;
         getLogger()
                 .log(
                         Level.SEVERE,

@@ -29,6 +29,14 @@ class StatementErrorTest {
     }
 
     @Test
+    void refusedValuesAreStatementErrors() {
+        // PostgreSQL 22021: a NUL byte typed by a player.
+        assertTrue(
+                AuthenticDatabaseConnector.isStatementError(
+                        new SQLException("invalid byte sequence", "22021")));
+    }
+
+    @Test
     void otherFailuresAreNotStatementErrors() {
         assertFalse(
                 AuthenticDatabaseConnector.isStatementError(new SQLException("closed", "08003")));

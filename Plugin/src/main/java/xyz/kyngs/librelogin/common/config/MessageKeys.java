@@ -1763,6 +1763,13 @@ public class MessageKeys {
                     "Login waiting for the Discord approval, for accounts that also have 2FA.",
                     ConfigurateHelper::getString);
 
+    public static final ConfigurationKey<String> DISCORD_APPROVAL_LIMITED =
+            new ConfigurationKey<>(
+                    "discord.approval-limited",
+                    "Please wait a moment before asking for another Discord approval.",
+                    "Error: another Discord approval request too soon.",
+                    ConfigurateHelper::getString);
+
     public static final ConfigurationKey<String> DISCORD_DM_FAILED =
             new ConfigurationKey<>(
                     "discord.dm-failed",
@@ -1851,6 +1858,13 @@ public class MessageKeys {
                     "Boss bar while waiting for the Discord link. %seconds% is the time left.",
                     ConfigurateHelper::getString);
 
+    public static final ConfigurationKey<String> SYNTAX_DISCORD_LINK =
+            new ConfigurationKey<>(
+                    "syntax.discord-link",
+                    "<password>",
+                    "Command syntax parameter hint for /auth link.",
+                    ConfigurateHelper::getString);
+
     public static final ConfigurationKey<String> SYNTAX_DISCORD_UNLINK =
             new ConfigurationKey<>(
                     "syntax.discord-unlink",
@@ -1884,6 +1898,13 @@ public class MessageKeys {
                     "syntax.user-discord",
                     "<name> [unlink]",
                     "Command syntax parameter hint for /librelogin user discord.",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> AUTOCOMPLETE_DISCORD_LINK =
+            new ConfigurationKey<>(
+                    "autocomplete.discord-link",
+                    "password",
+                    "Autocomplete placeholder hint for /auth link.",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> AUTOCOMPLETE_DISCORD_UNLINK =

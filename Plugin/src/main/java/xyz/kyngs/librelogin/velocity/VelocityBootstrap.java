@@ -94,13 +94,7 @@ public class VelocityBootstrap implements LibreLoginProvider<Player, RegisteredS
             return;
         }
 
-        server.getEventManager()
-                .register(
-                        this,
-                        new Blockers(
-                                libreLogin.getAuthorizationProvider(),
-                                libreLogin.getConfiguration(),
-                                libreLogin.getMessages()));
+        server.getEventManager().register(this, new Blockers(libreLogin));
         server.getEventManager().register(this, new VelocityListeners(libreLogin));
     }
 

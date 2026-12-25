@@ -136,20 +136,6 @@ public class RedisPresenceProvider {
     }
 
     /**
-     * Asynchronously checks whether a player is online anywhere on the cluster.
-     *
-     * @param uuid the player's unique identifier
-     * @return a {@link CompletableFuture} completing with {@code true} if online
-     */
-    public CompletableFuture<Boolean> isPlayerOnlineAsync(@NotNull UUID uuid) {
-        var key = PLAYER_KEY_PREFIX + uuid;
-        return async.exists(key)
-                .toCompletableFuture()
-                .thenApply(count -> count != null && count > 0)
-                .exceptionally(ex -> false);
-    }
-
-    /**
      * Renews TTLs for all players currently connected to this node via pipelined asynchronous
      * commands.
      *

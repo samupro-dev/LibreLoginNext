@@ -20,7 +20,7 @@ public class ConfigurationKey<T> {
     private final String key;
     private final BiFunction<ConfigurateHelper, String, T> getter;
     private T defaultValue;
-    private String comment;
+    private final String comment;
 
     /**
      * Constructs a new configuration key.
@@ -56,10 +56,6 @@ public class ConfigurationKey<T> {
                 (x, y) -> {
                     throw new UnsupportedOperationException();
                 });
-    }
-
-    public void setComment(String comment) {
-        this.comment = comment;
     }
 
     public String key() {

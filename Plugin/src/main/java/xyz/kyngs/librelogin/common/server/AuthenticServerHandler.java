@@ -21,8 +21,11 @@ import com.google.common.collect.SetMultimap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -51,6 +54,9 @@ public class AuthenticServerHandler<P, S> implements ServerHandler<P, S> {
     // Replaced as a whole on reload, so routing never sees a half-built list.
     private volatile Collection<S> limboServers;
     private volatile SetMultimap<String, S> lobbyServers;
+    // Registered by other plugins, which cannot know when a reload rebuilds the tables above.
+    private final Set<S> apiLimboServers = new LinkedHashSet<>();
+    private final SetMultimap<String, S> apiLobbyServers = HashMultimap.create();
     private final CancellableTask pingRefreshTask;
     // Pings block (up to seconds each); keep them off the JVM-wide ForkJoin common pool.
     private final ExecutorService pingExecutor =
@@ -163,7 +169,7 @@ public class AuthenticServerHandler<P, S> implements ServerHandler<P, S> {
                     if (s != null) {
                         pingCache.invalidate(s);
                         getLatestPing(s);
-                        newLobby.put(forced, s);
+                        newLobby.put(forced.toLowerCase(Locale.ROOT), s);
                     } else {
                         plugin.getLogger()
                                 .warn(
@@ -173,8 +179,14 @@ public class AuthenticServerHandler<P, S> implements ServerHandler<P, S> {
                     }
                 });
 
-        limboServers = newLimbo;
-        lobbyServers = newLobby;
+        synchronized (apiLimboServers) {
+            for (S server : apiLimboServers) {
+                if (!newLimbo.contains(server)) newLimbo.add(server);
+            }
+            newLobby.putAll(apiLobbyServers);
+            limboServers = newLimbo;
+            lobbyServers = newLobby;
+        }
     }
 
     /** Shuts down background ping refresh tasks and clears the ping cache. */
@@ -311,13 +323,20 @@ public class AuthenticServerHandler<P, S> implements ServerHandler<P, S> {
     @Override
     public void registerLobbyServer(S server, String forcedHost) {
         getLatestPing(server);
-        lobbyServers.put(forcedHost, server);
+        var host = forcedHost.toLowerCase(Locale.ROOT);
+        synchronized (apiLimboServers) {
+            apiLobbyServers.put(host, server);
+            lobbyServers.put(host, server);
+        }
     }
 
     @Override
     public void registerLimboServer(S server) {
         getLatestPing(server);
-        limboServers.add(server);
+        synchronized (apiLimboServers) {
+            apiLimboServers.add(server);
+            if (!limboServers.contains(server)) limboServers.add(server);
+        }
     }
 
     private @Nullable S findExistingServer(String name) {

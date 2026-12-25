@@ -42,6 +42,7 @@ tasks.named<ShadowJar>("shadowJar") {
         exclude(dependency("io.netty:netty-tcnative.*:.*"))
         exclude(dependency("org.jetbrains:annotations:.*"))
         exclude(dependency("org.jspecify:.*:.*"))
+        exclude(dependency("org.slf4j:.*:.*"))
     }
 
     relocate("io.netty", "xyz.kyngs.librelogin.lib.netty")

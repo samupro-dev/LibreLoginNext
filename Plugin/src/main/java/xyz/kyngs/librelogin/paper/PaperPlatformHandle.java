@@ -64,7 +64,10 @@ public class PaperPlatformHandle implements PlatformHandle<Player, World> {
         return result;
     }
 
-    private static CompletableFuture<Throwable> teleport(Player player, World to) {
+    private CompletableFuture<Throwable> teleport(Player player, World to) {
+        if (plugin.isLimbo(to.getName()) && !plugin.isLimbo(player.getWorld().getName())) {
+            plugin.rememberLocation(player);
+        }
         return player.teleportAsync(to.getSpawnLocation())
                 .thenApply(success ->
                         success ? null : (Throwable) new RuntimeException("Unknown cause"))

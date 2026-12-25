@@ -21,7 +21,6 @@ import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.Command;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.event.events.AuthenticPasswordChangeEvent;
-import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
 
 /**
@@ -75,19 +74,7 @@ public class ChangePasswordCommand<P> extends Command<P> {
             }
 
             var hashed = user.getHashedPassword();
-            var crypto = getCrypto(hashed);
-
-            if (!crypto.matches(oldPass, hashed)) {
-                plugin.getEventProvider()
-                        .unsafeFire(
-                                plugin.getEventTypes().wrongPassword,
-                                new AuthenticWrongPasswordEvent<>(
-                                        user,
-                                        player,
-                                        plugin,
-                                        AuthenticationSource.CHANGE_PASSWORD));
-                throw new InvalidCommandArgument(getMessage("error.password-wrong"));
-            }
+            checkPassword(user, player, oldPass, AuthenticationSource.CHANGE_PASSWORD);
 
             setPassword(sender, user, newPass, "info.editing");
 

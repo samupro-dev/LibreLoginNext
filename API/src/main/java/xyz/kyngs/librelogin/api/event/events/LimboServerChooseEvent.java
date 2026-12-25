@@ -9,7 +9,10 @@ package xyz.kyngs.librelogin.api.event.events;
 import xyz.kyngs.librelogin.api.event.ServerChooseEvent;
 
 /**
- * Fired when determining the limbo destination server to route an unauthenticated player to.
+ * Fired when determining the limbo destination server to route an unauthenticated player to. The
+ * chosen server must be a limbo, configured or registered with {@link
+ * xyz.kyngs.librelogin.api.server.ServerHandler#registerLimboServer}: players who are not logged in
+ * cannot connect to any other server.
  *
  * @param <P> the platform-specific player type
  * @param <S> the platform-specific server type

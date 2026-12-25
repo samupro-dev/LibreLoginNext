@@ -36,15 +36,6 @@ public abstract class AuthenticDatabaseProvider<C extends DatabaseConnector<?, ?
         this.plugin = plugin;
     }
 
-    /**
-     * Returns the database connector used by this provider.
-     *
-     * @return the database connector
-     */
-    public C getConnector() {
-        return connector;
-    }
-
     @Override
     public boolean connected() {
         return connector != null && connector.connected();

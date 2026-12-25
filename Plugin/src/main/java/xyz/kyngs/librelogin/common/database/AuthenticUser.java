@@ -223,15 +223,6 @@ public class AuthenticUser implements User {
     }
 
     /**
-     * Gets the stored Discord flags (bit 1: login approval, bit 2: login alerts).
-     *
-     * @return the flags
-     */
-    public int getDiscordFlags() {
-        return discordFlags;
-    }
-
-    /**
      * Sets the stored Discord flags.
      *
      * @param discordFlags the flags (bit 1: login approval, bit 2: login alerts)

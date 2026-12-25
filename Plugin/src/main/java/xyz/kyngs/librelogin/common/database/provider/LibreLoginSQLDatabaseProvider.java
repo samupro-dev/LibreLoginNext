@@ -414,6 +414,14 @@ public abstract class LibreLoginSQLDatabaseProvider
         userByUuidCache.invalidateAll();
         userByNameCache.invalidateAll();
         userByPremiumUuidCache.invalidateAll();
+        if (failed > 0) {
+            // The migration must not be marked as done. Repeating it is safe: accounts already
+            // imported are ignored.
+            throw new IllegalStateException(
+                    failed
+                            + " accounts were not imported; fix the errors above and run the"
+                            + " migration again");
+        }
     }
 
     private static final int INSERT_CHUNK_SIZE = 1000;
@@ -562,23 +570,51 @@ public abstract class LibreLoginSQLDatabaseProvider
     public void saveLastServers(java.util.Map<UUID, String> servers) {
         if (servers.isEmpty()) return;
         connector.runQuery(connection -> {
-            try (var ps =
-                    connection.prepareStatement(
-                            "UPDATE librepremium_data SET last_server=? WHERE uuid=?")) {
-                for (var entry : servers.entrySet()) {
-                    ps.setString(1, entry.getValue());
-                    ps.setString(2, entry.getKey().toString());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
-            }
-            return null;
+            // One commit for all of them: the shutdown waits for this.
+            return inTransaction(
+                    connection,
+                    () -> {
+                        try (var ps =
+                                connection.prepareStatement(
+                                        "UPDATE librepremium_data SET last_server=? WHERE"
+                                                + " uuid=?")) {
+                            for (var entry : servers.entrySet()) {
+                                ps.setString(1, entry.getValue());
+                                ps.setString(2, entry.getKey().toString());
+                                ps.addBatch();
+                            }
+                            ps.executeBatch();
+                        }
+                        return null;
+                    });
         });
         servers.forEach((uuid, server) -> {
             var cached = userByUuidCache.getIfPresent(uuid);
             if (cached != null) cached.setLastServer(server);
             broadcastInvalidate(uuid);
         });
+    }
+
+    /**
+     * Saves only the last seen date of an account; the cached copy is updated in place.
+     *
+     * @param uuid the account UUID
+     * @param lastSeen the new date
+     */
+    public void saveLastSeen(UUID uuid, java.sql.Timestamp lastSeen) {
+        connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "UPDATE librepremium_data SET last_seen=? WHERE uuid=?")) {
+                ps.setTimestamp(1, lastSeen);
+                ps.setString(2, uuid.toString());
+                ps.executeUpdate();
+            }
+            return null;
+        });
+        var cached = userByUuidCache.getIfPresent(uuid);
+        if (cached != null) cached.setLastSeen(lastSeen);
+        broadcastInvalidate(uuid);
     }
 
     private void runUpdate(User user) {
@@ -1161,15 +1197,42 @@ public abstract class LibreLoginSQLDatabaseProvider
                 }
             }
 
-            var nicknameIndex = addNicknameLookupIndex();
-            if (nicknameIndex != null) {
-                try (var ps = connection.prepareStatement(nicknameIndex)) {
+            var uniqueNames = addUniqueNicknameIndex();
+            if (uniqueNames != null) {
+                try (var ps = connection.prepareStatement(uniqueNames)) {
                     ps.executeUpdate();
-                } catch (SQLException ignored) {
-                    // Index already exists or unsupported by this engine version
+                } catch (SQLException e) {
+                    warnDuplicateNames(connection);
+                    try (var ps = connection.prepareStatement(addNicknameLookupIndex())) {
+                        ps.executeUpdate();
+                    } catch (SQLException ignored) {
+                        // Unsupported by this engine version
+                    }
                 }
             }
         });
+    }
+
+    /** Names the accounts that keep the unique index from being created. */
+    private void warnDuplicateNames(Connection connection) {
+        try (var ps =
+                        connection.prepareStatement(
+                                "SELECT LOWER(last_nickname) FROM librepremium_data GROUP BY"
+                                        + " LOWER(last_nickname) HAVING COUNT(*) > 1");
+                var rs = ps.executeQuery()) {
+            var names = new ArrayList<String>();
+            while (rs.next()) names.add(rs.getString(1));
+            if (names.isEmpty()) return;
+            plugin.getLogger()
+                    .warn(
+                            "{} names belong to several accounts that differ only by case, and only"
+                                    + " one of each can log in. Delete or rename the others, then"
+                                    + " restart: {}",
+                            names.size(),
+                            String.join(", ", names.subList(0, Math.min(20, names.size()))));
+        } catch (SQLException ignored) {
+            // the index is missing for another reason; the plain one is tried next
+        }
     }
 
     /**
@@ -1318,13 +1381,19 @@ public abstract class LibreLoginSQLDatabaseProvider
     }
 
     /**
-     * Returns the statement creating an index usable by {@link #nicknameLookupQuery()}, so a
-     * pre-login lookup of an unknown name is not a full table scan.
+     * Returns the statement creating the index that keeps names unique whatever their case, also
+     * when two nodes insert at the same time. It serves {@link #nicknameLookupQuery()} too.
      *
-     * @return the SQL statement, or {@code null} if the engine needs none
+     * @return the SQL statement, or {@code null} if the column itself ignores the case
      */
-    protected String addNicknameLookupIndex() {
+    protected String addUniqueNicknameIndex() {
         // Expression index: supported by PostgreSQL and SQLite (3.9+).
+        return "CREATE UNIQUE INDEX IF NOT EXISTS last_nickname_ci_unique ON"
+                + " librepremium_data(LOWER(last_nickname))";
+    }
+
+    /** The plain index used instead while accounts with duplicate names exist. */
+    private static String addNicknameLookupIndex() {
         return "CREATE INDEX IF NOT EXISTS last_nickname_lower_index ON"
                 + " librepremium_data(LOWER(last_nickname))";
     }

@@ -21,7 +21,6 @@ import xyz.kyngs.librelogin.common.AuthenticLibreLogin;
 import xyz.kyngs.librelogin.common.command.Command;
 import xyz.kyngs.librelogin.common.command.InvalidCommandArgument;
 import xyz.kyngs.librelogin.common.config.ConfigurationKeys;
-import xyz.kyngs.librelogin.common.event.events.AuthenticWrongPasswordEvent;
 import xyz.kyngs.librelogin.common.totp.RecoveryCodes;
 import xyz.kyngs.librelogin.lib.adventure.audience.Audience;
 import xyz.kyngs.librelogin.lib.adventure.text.Component;
@@ -205,7 +204,7 @@ public class TwoFactorCommand<P> extends Command<P> {
             if (plugin.getConfiguration().get(ConfigurationKeys.TOTP_RECOVERY_CODES) <= 0) {
                 throw new InvalidCommandArgument(getMessage("error.command-disabled"));
             }
-            checkPassword(user, player, password);
+            checkPassword(user, player, password, AuthenticationSource.TFA_DISABLE);
 
             var codes = issueRecoveryCodes(user);
             getDatabaseProvider().updateUser(user);
@@ -234,22 +233,6 @@ public class TwoFactorCommand<P> extends Command<P> {
         return codes;
     }
 
-    private void checkPassword(User user, P player, String password) {
-        var hashed = user.getHashedPassword();
-        if (hashed == null) {
-            throw new InvalidCommandArgument(getMessage("error.no-password"));
-        }
-        var crypto = getCrypto(hashed);
-        if (crypto == null || !crypto.matches(password, hashed)) {
-            plugin.getEventProvider()
-                    .unsafeFire(
-                            plugin.getEventTypes().wrongPassword,
-                            new AuthenticWrongPasswordEvent<>(
-                                    user, player, plugin, AuthenticationSource.TFA_DISABLE));
-            throw new InvalidCommandArgument(getMessage("error.password-wrong"));
-        }
-    }
-
     /**
      * Disables two-factor authentication for the player account after password verification.
      *
@@ -270,7 +253,7 @@ public class TwoFactorCommand<P> extends Command<P> {
                 throw new InvalidCommandArgument(getMessage("error.2fa-not-enabled"));
             }
 
-            checkPassword(user, player, password);
+            checkPassword(user, player, password, AuthenticationSource.TFA_DISABLE);
 
             user.setSecret(null);
             user.setRecoveryCodes(null);

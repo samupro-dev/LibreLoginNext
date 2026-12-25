@@ -169,6 +169,11 @@ public class VelocityListeners
         return null;
     }
 
+    @Override
+    protected boolean isSessionVerified(Player player) {
+        return player.isOnlineMode();
+    }
+
     /**
      * Handles post-login logic once the player has successfully connected to the proxy.
      *
