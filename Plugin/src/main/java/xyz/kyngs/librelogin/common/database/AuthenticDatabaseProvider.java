@@ -67,7 +67,7 @@ public abstract class AuthenticDatabaseProvider<C extends DatabaseConnector<?, ?
      *
      * @param time when it happened, in epoch milliseconds
      * @param ip the address as stored by privacy.ip-storage-mode, or null
-     * @param reason how the player logged in (an AuthenticationReason name)
+     * @param reason how the player logged in (an AuthenticationReason name, or BEDROCK)
      */
     public record LoginRecord(long time, String ip, String reason) {}
 
@@ -89,6 +89,57 @@ public abstract class AuthenticDatabaseProvider<C extends DatabaseConnector<?, ?
      */
     public List<LoginRecord> getLoginHistory(UUID uuid, int limit) {
         return List.of();
+    }
+
+    /**
+     * A Bedrock player authorized by Floodgate. Kept apart from the accounts: logins never read it.
+     *
+     * @param uuid the player UUID
+     * @param name the name on the last join
+     * @param firstSeen the first recorded join, in epoch milliseconds
+     * @param lastSeen the last join, in epoch milliseconds
+     * @param ip the address as stored by privacy.ip-storage-mode, or null
+     */
+    public record BedrockPlayer(UUID uuid, String name, long firstSeen, long lastSeen, String ip) {}
+
+    /**
+     * Records a join of a Bedrock player.
+     *
+     * @param uuid the player UUID
+     * @param name the player name
+     * @param ip the address as stored by privacy.ip-storage-mode, or null
+     * @param time when the player joined, in epoch milliseconds
+     */
+    public void saveBedrockPlayer(UUID uuid, String name, String ip, long time) {}
+
+    /**
+     * Gets the Bedrock players last seen with a name, ignoring case, newest first.
+     *
+     * @param name the player name
+     * @return the players
+     */
+    public List<BedrockPlayer> getBedrockPlayers(String name) {
+        return List.of();
+    }
+
+    /**
+     * Gets the Bedrock players last seen with an address, newest first.
+     *
+     * @param ip the address as stored by privacy.ip-storage-mode
+     * @return the players
+     */
+    public List<BedrockPlayer> getBedrockPlayersByIP(String ip) {
+        return List.of();
+    }
+
+    /**
+     * Deletes the Bedrock players last seen with a name, ignoring case, and their login history.
+     *
+     * @param name the player name
+     * @return the number of deleted players
+     */
+    public int deleteBedrockPlayers(String name) {
+        return 0;
     }
 
     /**

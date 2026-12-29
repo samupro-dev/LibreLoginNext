@@ -508,6 +508,22 @@ public final class ConfigurationKeys {
                     """,
                     ConfigurateHelper::getBoolean);
 
+    public static final ConfigurationKey<?> BEDROCK =
+            ConfigurationKey.getComment(
+                    "bedrock",
+                    """
+                    Bedrock players joining through Floodgate. They are authorized automatically and have no account.
+                    """);
+
+    public static final ConfigurationKey<Boolean> BEDROCK_SAVE_PLAYERS =
+            new ConfigurationKey<>(
+                    "bedrock.save-players",
+                    false,
+                    """
+                    Save the name, UUID, first and last join and IP of Floodgate players in the librepremium_bedrock table, shown by /librelogin user info and user alts, and their joins in the login history (login-history-size). It does not change how they log in.
+                    """,
+                    ConfigurateHelper::getBoolean);
+
     public static final ConfigurationKey<?> MAIL =
             ConfigurationKey.getComment(
                     "mail",

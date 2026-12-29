@@ -58,6 +58,7 @@ public final class TestPlugin extends AuthenticLibreLogin<TestPlugin.Player, Str
     public record Player(UUID uuid, String name, String host) {}
 
     public final Set<Player> online = ConcurrentHashMap.newKeySet();
+    public final Set<UUID> bedrock = ConcurrentHashMap.newKeySet();
     public final Set<String> servers = ConcurrentHashMap.newKeySet();
     public final Map<String, PremiumUser> mojang = new HashMap<>();
     public final List<Component> kicks = new CopyOnWriteArrayList<>();
@@ -154,12 +155,17 @@ public final class TestPlugin extends AuthenticLibreLogin<TestPlugin.Player, Str
     @Override
     public void close() throws Exception {
         // Saves started by the test would keep the database file open.
+        awaitSaves();
+        connector.disconnect();
+    }
+
+    /** Waits for the saves running in the background. */
+    public void awaitSaves() throws InterruptedException {
         var executor = (java.util.concurrent.ThreadPoolExecutor) EXECUTOR;
         while (executor != null
                 && (executor.getActiveCount() > 0 || !executor.getQueue().isEmpty())) {
             Thread.sleep(10);
         }
-        connector.disconnect();
     }
 
     @Override
@@ -325,6 +331,11 @@ public final class TestPlugin extends AuthenticLibreLogin<TestPlugin.Player, Str
     @Override
     public String getVersion() {
         return "0.0.0";
+    }
+
+    @Override
+    public boolean fromFloodgate(UUID uuid) {
+        return bedrock.contains(uuid);
     }
 
     @Override

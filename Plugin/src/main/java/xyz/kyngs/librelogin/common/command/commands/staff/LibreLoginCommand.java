@@ -427,51 +427,107 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     @CommandCompletion("%autocomplete.user-info")
     public CompletionStage<Void> onUserInfo(Audience audience, String name) {
         return runAsync(() -> {
-            var user = getUserOtherWiseInform(name);
-
-            audience.sendMessage(
-                    getMessage(
-                            "info.user",
-                            "%name%",
-                            user.getLastNickname(),
-                            "%uuid%",
-                            user.getUuid().toString(),
-                            "%premium_uuid%",
-                            user.getPremiumUUID() == null
-                                    ? text("info.value-na")
-                                    : user.getPremiumUUID().toString(),
-                            "%last_seen%",
-                            // Migrated and locked accounts can have no dates.
-                            user.getLastSeen() == null
-                                    ? text("info.value-na")
-                                    : DATE_TIME_FORMATTER.format(
-                                            user.getLastSeen().toLocalDateTime()),
-                            "%joined%",
-                            user.getJoinDate() == null
-                                    ? text("info.value-na")
-                                    : DATE_TIME_FORMATTER.format(
-                                            user.getJoinDate().toLocalDateTime()),
-                            "%2fa%",
-                            text(
-                                    user.getSecret() != null
-                                            ? "info.value-enabled"
-                                            : "info.value-disabled"),
-                            "%recovery_codes%",
-                            String.valueOf(RecoveryCodes.count(user.getRecoveryCodes())),
-                            "%discord%",
-                            user.getDiscordId() == null
-                                    ? text("info.value-na")
-                                    : user.getDiscordId(),
-                            "%email%",
-                            user.getEmail() == null ? text("info.value-na") : user.getEmail(),
-                            "%ip%",
-                            user.getIp() == null ? text("info.value-na") : user.getIp(),
-                            "%last_authenticated%",
-                            user.getLastAuthentication() == null
-                                    ? text("info.value-na")
-                                    : DATE_TIME_FORMATTER.format(
-                                            user.getLastAuthentication().toLocalDateTime())));
+            var bedrock = bedrockPlayers(name);
+            var user = getUserOrBedrock(name, bedrock);
+            if (user != null) sendUserInfo(audience, user);
+            for (var player : bedrock) {
+                audience.sendMessage(
+                        getMessage(
+                                "info.bedrock-user",
+                                "%name%",
+                                player.name(),
+                                "%uuid%",
+                                player.uuid().toString(),
+                                "%first_seen%",
+                                formatMillis(player.firstSeen()),
+                                "%last_seen%",
+                                formatMillis(player.lastSeen()),
+                                "%ip%",
+                                player.ip() == null ? text("info.value-na") : player.ip()));
+            }
         });
+    }
+
+    private java.util.List<AuthenticDatabaseProvider.BedrockPlayer> bedrockPlayers(String name) {
+        return getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider
+                ? provider.getBedrockPlayers(name)
+                : java.util.List.of();
+    }
+
+    /** Gets the account, or null if only Bedrock players have the name; fails if nobody has it. */
+    private User getUserOrBedrock(
+            String name, java.util.List<AuthenticDatabaseProvider.BedrockPlayer> bedrock) {
+        return bedrock.isEmpty()
+                ? getUserOtherWiseInform(name)
+                : getDatabaseProvider().getByName(name);
+    }
+
+    private static String formatMillis(long millis) {
+        return DATE_TIME_FORMATTER.format(
+                java.time.LocalDateTime.ofInstant(
+                        java.time.Instant.ofEpochMilli(millis), java.time.ZoneId.systemDefault()));
+    }
+
+    /**
+     * Deletes the Bedrock players saved with a name, if no account has it.
+     *
+     * @return {@code true} if there was one and it was deleted
+     */
+    private boolean deletedAsBedrock(Audience audience, String name) {
+        if (getDatabaseProvider().getByName(name) != null
+                || !(getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider)
+                || provider.deleteBedrockPlayers(name) == 0) {
+            return false;
+        }
+        audience.sendMessage(getMessage("info.deleted"));
+        return true;
+    }
+
+    private void warnBedrockRemains(Audience audience, String name) {
+        if (!bedrockPlayers(name).isEmpty()) {
+            audience.sendMessage(getMessage("info.bedrock-remains", "%name%", name));
+        }
+    }
+
+    private void sendUserInfo(Audience audience, User user) {
+        audience.sendMessage(
+                getMessage(
+                        "info.user",
+                        "%name%",
+                        user.getLastNickname(),
+                        "%uuid%",
+                        user.getUuid().toString(),
+                        "%premium_uuid%",
+                        user.getPremiumUUID() == null
+                                ? text("info.value-na")
+                                : user.getPremiumUUID().toString(),
+                        "%last_seen%",
+                        // Migrated and locked accounts can have no dates.
+                        user.getLastSeen() == null
+                                ? text("info.value-na")
+                                : DATE_TIME_FORMATTER.format(user.getLastSeen().toLocalDateTime()),
+                        "%joined%",
+                        user.getJoinDate() == null
+                                ? text("info.value-na")
+                                : DATE_TIME_FORMATTER.format(user.getJoinDate().toLocalDateTime()),
+                        "%2fa%",
+                        text(
+                                user.getSecret() != null
+                                        ? "info.value-enabled"
+                                        : "info.value-disabled"),
+                        "%recovery_codes%",
+                        String.valueOf(RecoveryCodes.count(user.getRecoveryCodes())),
+                        "%discord%",
+                        user.getDiscordId() == null ? text("info.value-na") : user.getDiscordId(),
+                        "%email%",
+                        user.getEmail() == null ? text("info.value-na") : user.getEmail(),
+                        "%ip%",
+                        user.getIp() == null ? text("info.value-na") : user.getIp(),
+                        "%last_authenticated%",
+                        user.getLastAuthentication() == null
+                                ? text("info.value-na")
+                                : DATE_TIME_FORMATTER.format(
+                                        user.getLastAuthentication().toLocalDateTime())));
     }
 
     /**
@@ -599,6 +655,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     @CommandCompletion("%autocomplete.user-delete")
     public CompletionStage<Void> onUserDelete(Audience audience, String name) {
         return runAsync(() -> {
+            if (deletedAsBedrock(audience, name)) return;
             var user = getUserOtherWiseInform(name);
 
             requireOffline(user);
@@ -611,6 +668,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
                     .fireUnregistered(user, null, UnregisterEvent.Reason.STAFF, true);
 
             audience.sendMessage(getMessage("info.deleted"));
+            warnBedrockRemains(audience, name);
         });
     }
 
@@ -628,6 +686,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     @CommandCompletion("%autocomplete.user-forget")
     public CompletionStage<Void> onUserForget(Audience audience, String name) {
         return runAsync(() -> {
+            if (deletedAsBedrock(audience, name)) return;
             var user = getUserOtherWiseInform(name);
             var player = getPossiblyOnlinePlayerOnThisProxy(user);
 
@@ -643,6 +702,7 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
                     .fireUnregistered(user, player, UnregisterEvent.Reason.STAFF, true);
 
             audience.sendMessage(getMessage("info.user-forgotten", "%name%", name));
+            warnBedrockRemains(audience, name);
         });
     }
 
@@ -893,36 +953,42 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     @CommandCompletion("%autocomplete.user-history")
     public CompletionStage<Void> onUserHistory(Audience audience, String name) {
         return runAsync(() -> {
-            var user = getUserOtherWiseInform(name);
-            var history =
-                    getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider
-                            ? provider.getLoginHistory(user.getUuid(), 100)
-                            : java.util.List.<AuthenticDatabaseProvider.LoginRecord>of();
-            if (history.isEmpty()) {
-                audience.sendMessage(
-                        getMessage("info.history-empty", "%name%", user.getLastNickname()));
-                return;
-            }
-            audience.sendMessage(getMessage("info.history", "%name%", user.getLastNickname()));
-            for (var record : history) {
-                audience.sendMessage(
-                        getMessage(
-                                "info.history-entry",
-                                "%date%",
-                                DATE_TIME_FORMATTER.format(
-                                        java.time.LocalDateTime.ofInstant(
-                                                java.time.Instant.ofEpochMilli(record.time()),
-                                                java.time.ZoneId.systemDefault())),
-                                "%reason%",
-                                record.reason().toLowerCase(java.util.Locale.ROOT),
-                                "%ip%",
-                                record.ip() == null ? text("info.value-na") : record.ip()));
-            }
+            var bedrock = bedrockPlayers(name);
+            var user = getUserOrBedrock(name, bedrock);
+            // By UUID: a linked Bedrock player can share the one of the account.
+            var names = new java.util.LinkedHashMap<java.util.UUID, String>();
+            if (user != null) names.put(user.getUuid(), user.getLastNickname());
+            for (var player : bedrock) names.putIfAbsent(player.uuid(), player.name());
+            names.forEach((uuid, shownName) -> sendHistory(audience, uuid, shownName));
         });
     }
 
+    private void sendHistory(Audience audience, java.util.UUID uuid, String name) {
+        var history =
+                getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider
+                        ? provider.getLoginHistory(uuid, 100)
+                        : java.util.List.<AuthenticDatabaseProvider.LoginRecord>of();
+        if (history.isEmpty()) {
+            audience.sendMessage(getMessage("info.history-empty", "%name%", name));
+            return;
+        }
+        audience.sendMessage(getMessage("info.history", "%name%", name));
+        for (var record : history) {
+            audience.sendMessage(
+                    getMessage(
+                            "info.history-entry",
+                            "%date%",
+                            formatMillis(record.time()),
+                            "%reason%",
+                            record.reason().toLowerCase(java.util.Locale.ROOT),
+                            "%ip%",
+                            record.ip() == null ? text("info.value-na") : record.ip()));
+        }
+    }
+
     /**
-     * Lists alternate accounts that have logged in using the same IP address as the specified user.
+     * Lists the accounts and Bedrock players last seen with the same IP address as the specified
+     * user.
      *
      * @param audience the audience receiving output
      * @param name the username to search alts for
@@ -934,9 +1000,32 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
     @CommandCompletion("%autocomplete.user-alts")
     public CompletionStage<Void> onUserAlts(Audience audience, String name) {
         return runAsync(() -> {
-            var user = getUserOtherWiseInform(name);
+            var bedrock = bedrockPlayers(name);
+            var user = getUserOrBedrock(name, bedrock);
+            var ips = new java.util.LinkedHashSet<String>();
+            if (user != null) ips.add(user.getIp());
+            for (var player : bedrock) ips.add(player.ip());
+            ips.remove(null);
 
-            var alts = getDatabaseProvider().getByIP(user.getIp());
+            var alts = new java.util.ArrayList<Alt>();
+            for (var ip : ips) {
+                for (var alt : getDatabaseProvider().getByIP(ip)) {
+                    alts.add(
+                            new Alt(
+                                    alt.getLastNickname(),
+                                    alt.getLastSeen() == null
+                                            ? text("info.value-na")
+                                            : DATE_TIME_FORMATTER.format(
+                                                    alt.getLastSeen().toLocalDateTime())));
+                }
+            }
+            if (getDatabaseProvider() instanceof AuthenticDatabaseProvider<?> provider) {
+                for (var ip : ips) {
+                    for (var alt : provider.getBedrockPlayersByIP(ip)) {
+                        alts.add(new Alt(alt.name() + " (Bedrock)", formatMillis(alt.lastSeen())));
+                    }
+                }
+            }
 
             if (alts.isEmpty()) {
                 audience.sendMessage(getMessage("info.no-alts"));
@@ -959,15 +1048,14 @@ public class LibreLoginCommand<P> extends StaffCommand<P> {
                         getMessage(
                                 "info.alts-entry",
                                 "%name%",
-                                alt.getLastNickname(),
+                                alt.name(),
                                 "%last_seen%",
-                                alt.getLastSeen() == null
-                                        ? text("info.value-na")
-                                        : DATE_TIME_FORMATTER.format(
-                                                alt.getLastSeen().toLocalDateTime())));
+                                alt.lastSeen()));
             }
         });
     }
+
+    private record Alt(String name, String lastSeen) {}
 
     /**
      * Shows the Discord account linked to a user, or unlinks it with {@code unlink}.

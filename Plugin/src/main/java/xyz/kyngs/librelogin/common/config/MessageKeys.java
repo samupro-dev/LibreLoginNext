@@ -671,6 +671,27 @@ public class MessageKeys {
                     "User profile inspection header (/librelogin user info).",
                     ConfigurateHelper::getString);
 
+    public static final ConfigurationKey<String> INFO_BEDROCK_USER =
+            new ConfigurationKey<>(
+                    "info.bedrock-user",
+                    """
+                    Bedrock player: %name%
+                    UUID: %uuid%
+                    First Seen: %first_seen%
+                    Last Seen: %last_seen%
+                    IP: %ip%\
+                    """,
+                    "Bedrock player saved by bedrock.save-players (/librelogin user info).",
+                    ConfigurateHelper::getString);
+
+    public static final ConfigurationKey<String> INFO_BEDROCK_REMAINS =
+            new ConfigurationKey<>(
+                    "info.bedrock-remains",
+                    "<yellow>A Bedrock player named %name% is saved too. Run the command again to"
+                            + " delete that record.</yellow>",
+                    "Shown when a deleted account shares its name with a saved Bedrock player.",
+                    ConfigurateHelper::getString);
+
     public static final ConfigurationKey<String> INFO_USER_FORGOTTEN =
             new ConfigurationKey<>(
                     "info.user-forgotten",
@@ -717,7 +738,7 @@ public class MessageKeys {
             new ConfigurationKey<>(
                     "info.history-entry",
                     "<gray>-</gray> %date% <yellow>%reason%</yellow> <gray>IP: %ip%</gray>",
-                    "Login history line. %reason% is login, register, premium or session.",
+                    "Login history line. %reason% is login, register, premium, session or bedrock.",
                     ConfigurateHelper::getString);
 
     public static final ConfigurationKey<String> INFO_HISTORY_EMPTY =

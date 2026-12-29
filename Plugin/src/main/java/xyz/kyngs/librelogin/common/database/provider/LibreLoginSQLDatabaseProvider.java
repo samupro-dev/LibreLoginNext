@@ -720,6 +720,105 @@ public abstract class LibreLoginSQLDatabaseProvider
         });
     }
 
+    @Override
+    public void saveBedrockPlayer(UUID uuid, String name, String ip, long time) {
+        plugin.reportMainThread();
+        connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "UPDATE librepremium_bedrock SET name=?, last_seen=?, ip=? WHERE"
+                                    + " uuid=?")) {
+                ps.setString(1, name);
+                ps.setLong(2, time);
+                ps.setString(3, ip);
+                ps.setString(4, uuid.toString());
+                if (ps.executeUpdate() > 0) return null;
+            }
+            try (var ps =
+                    connection.prepareStatement(
+                            "INSERT INTO librepremium_bedrock (uuid, name, first_seen, last_seen,"
+                                    + " ip) VALUES (?, ?, ?, ?, ?)")) {
+                ps.setString(1, uuid.toString());
+                ps.setString(2, name);
+                ps.setLong(3, time);
+                ps.setLong(4, time);
+                ps.setString(5, ip);
+                ps.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public java.util.List<BedrockPlayer> getBedrockPlayers(String name) {
+        return findBedrockPlayers("LOWER(name)=LOWER(?)", name);
+    }
+
+    @Override
+    public java.util.List<BedrockPlayer> getBedrockPlayersByIP(String ip) {
+        return findBedrockPlayers("ip=?", ip);
+    }
+
+    private java.util.List<BedrockPlayer> findBedrockPlayers(String where, String value) {
+        plugin.reportMainThread();
+        return connector.runQuery(connection -> {
+            try (var ps =
+                    connection.prepareStatement(
+                            "SELECT uuid, name, first_seen, last_seen, ip FROM"
+                                    + " librepremium_bedrock WHERE "
+                                    + where
+                                    + " ORDER BY last_seen DESC")) {
+                ps.setString(1, value);
+                try (var rs = ps.executeQuery()) {
+                    var players = new ArrayList<BedrockPlayer>();
+                    while (rs.next()) {
+                        players.add(
+                                new BedrockPlayer(
+                                        UUID.fromString(rs.getString(1)),
+                                        rs.getString(2),
+                                        rs.getLong(3),
+                                        rs.getLong(4),
+                                        rs.getString(5)));
+                    }
+                    return players;
+                }
+            }
+        });
+    }
+
+    @Override
+    public int deleteBedrockPlayers(String name) {
+        return deleteBedrockPlayers("LOWER(name)=LOWER(?)", name);
+    }
+
+    private int deleteBedrockPlayers(String where, Object value) {
+        plugin.reportMainThread();
+        return connector.runQuery(connection -> {
+            return inTransaction(
+                    connection,
+                    () -> {
+                        // A linked player can share the UUID of an account, which keeps its
+                        // history.
+                        try (var ps =
+                                connection.prepareStatement(
+                                        "DELETE FROM librepremium_login_history WHERE uuid IN"
+                                                + " (SELECT uuid FROM librepremium_bedrock WHERE "
+                                                + where
+                                                + ") AND uuid NOT IN (SELECT uuid FROM"
+                                                + " librepremium_data)")) {
+                            ps.setObject(1, value);
+                            ps.executeUpdate();
+                        }
+                        try (var ps =
+                                connection.prepareStatement(
+                                        "DELETE FROM librepremium_bedrock WHERE " + where)) {
+                            ps.setObject(1, value);
+                            return ps.executeUpdate();
+                        }
+                    });
+        });
+    }
+
     private static void deleteLoginHistory(java.sql.Connection connection, UUID uuid)
             throws SQLException {
         try (var ps =
@@ -825,6 +924,7 @@ public abstract class LibreLoginSQLDatabaseProvider
                 return ps.executeUpdate();
             }
         });
+        deleteBedrockPlayers("last_seen < ?", cutoff.getTime());
         userByUuidCache.invalidateAll();
         userByNameCache.invalidateAll();
         userByPremiumUuidCache.invalidateAll();
@@ -1187,6 +1287,19 @@ public abstract class LibreLoginSQLDatabaseProvider
                 } catch (SQLException ignored) {
                     // Index already exists
                 }
+
+            // Floodgate players (bedrock.save-players): the name is not unique and never clashes
+            // with an account.
+            try (var ps =
+                    connection.prepareStatement(
+                            "CREATE TABLE IF NOT EXISTS librepremium_bedrock("
+                                    + "uuid VARCHAR(255) NOT NULL PRIMARY KEY,"
+                                    + "name VARCHAR(255) NOT NULL,"
+                                    + "first_seen BIGINT NOT NULL,"
+                                    + "last_seen BIGINT NOT NULL,"
+                                    + "ip VARCHAR(255))")) {
+                ps.executeUpdate();
+            }
 
             var emailIndex = addEmailLookupIndex();
             if (emailIndex != null) {

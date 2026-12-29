@@ -149,7 +149,10 @@ public abstract class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S
     protected void onPostLogin(P player, User user) {
         var ip = platformHandle.getIP(player);
         var uuid = platformHandle.getUUIDForPlayer(player);
-        if (plugin.fromFloodgate(uuid)) return;
+        if (plugin.fromFloodgate(uuid)) {
+            saveBedrockPlayer(uuid, platformHandle.getUsernameForPlayer(player), ip);
+            return;
+        }
 
         // The cross-proxy kick of other sessions for this UUID is published only once this
         // connection is authorized (see AuthenticAuthorizationProvider), never before.
@@ -230,6 +233,33 @@ public abstract class AuthenticListeners<Plugin extends AuthenticLibreLogin<P, S
             // ran): undo the presence and tracking state registered above.
             onPlayerDisconnect(player);
         }
+    }
+
+    private void saveBedrockPlayer(UUID uuid, String name, String ip) {
+        if (!plugin.getConfiguration().get(ConfigurationKeys.BEDROCK_SAVE_PLAYERS)
+                || !(plugin.getDatabaseProvider()
+                        instanceof AuthenticDatabaseProvider<?> database)) {
+            return;
+        }
+        var time = System.currentTimeMillis();
+        int keep = plugin.getConfiguration().get(ConfigurationKeys.LOGIN_HISTORY_SIZE);
+        GeneralUtil.runAsync(
+                        () -> {
+                            var storedIp = plugin.anonymizeIP(ip);
+                            database.saveBedrockPlayer(uuid, name, storedIp, time);
+                            if (keep > 0) {
+                                database.addLoginRecord(
+                                        uuid,
+                                        new AuthenticDatabaseProvider.LoginRecord(
+                                                time, storedIp, "BEDROCK"),
+                                        keep);
+                            }
+                        })
+                .exceptionally(throwable -> {
+                    plugin.getLogger()
+                            .error("Failed to save the Bedrock player " + name, throwable);
+                    return null;
+                });
     }
 
     private void saveLastSeen(User user) {
